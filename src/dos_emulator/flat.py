@@ -94,6 +94,22 @@ PM_INT08 = bytes((0x50,             # push eax
                   0xE6, 0x20,       # out 20h, al
                   0x58,             # pop eax
                   0xCF))            # iretd
+# The same handler when `bios_tick_when_unowned` is on: it also counts the BIOS tick at 0040:006C,
+# as the BIOS's INT 08h does. A program that hooks INT 08h and chains to "the previous vector"
+# (the HMI sound library's timer does) would otherwise freeze the tick, and a calibration that
+# waits on it (Rayman's, at the loading screen) would spin for ever. The stub loads the flat data
+# selector itself - a caller's DS may be anything - and does not model the midnight rollover.
+PM_INT08_TICK_OFF = 0x00A0
+PM_INT08_TICK = bytes((0x1E,                      # push ds
+                       0x50,                      # push eax
+                       0xB8, 0x10, 0x00, 0x00, 0x00,  # mov eax, SEL_DATA
+                       0x8E, 0xD8,                # mov ds, eax
+                       0xFF, 0x05, 0x6C, 0x04, 0x00, 0x00,  # inc dword [0x46c]
+                       0xB0, 0x20,                # mov al, 20h
+                       0xE6, 0x20,                # out 20h, al
+                       0x58,                      # pop eax
+                       0x1F,                      # pop ds
+                       0xCF))                     # iretd
 PM_IRET_OFF = 0x0090
 PM_IRET = bytes((0xCF,))
 
@@ -167,6 +183,15 @@ class FlatMachine(VgaDos):
     bounds the extended memory DPMI can hand out.
     """
 
+    # The executable format: anything with LE's interface (objects, image,
+    # entry, stack_top). A PMODE/W game sets this to `pmw1.PMW1`.
+    loader = LE
+    # A DPMI host reflects a hardware interrupt the program has not hooked to
+    # the real-mode vector, and for IRQ 0 that is the BIOS handler, which
+    # counts the tick at 0040:006C. DOS/4GW games hook INT 08h themselves, so
+    # this is off by default; a program that only *reads* the BIOS tick (the
+    # PMODE/W game's timing calibration) needs it on.
+    bios_tick_when_unowned = False
     fs_note = ("host filesystem READ-ONLY; writes intercepted in memory; "
                "386 flat mode, DOS/4GW services")
     mode_set_resets_hardware = True
@@ -215,7 +240,7 @@ class FlatMachine(VgaDos):
     # ------------------------------------------------------------------ load
     def _load(self, path, blaster):
         data = open(path, "rb").read()
-        self.le = LE(data)
+        self.le = self.loader(data)
         image = self.le.image(self.load_delta)
         if len(image) > self.mem_size:
             raise ValueError(f"image ends at {len(image):#x}, past mem_size")
@@ -242,7 +267,10 @@ class FlatMachine(VgaDos):
         self._write_desc(SEL_DATA, 0, 0xFFFFF, ACC_DATA, FLAGS_32)
         self._write_desc(SEL_PSP, self.psp_seg * 16, 0xFF, ACC_DATA, FLAGS_16)
         self._write_desc(SEL_ENV, self.env_seg * 16, 0xFFFF, ACC_DATA, FLAGS_16)
-        self.uc.mem_write(BIOS_STUB_SEG * 16 + PM_INT08_OFF, PM_INT08)
+        if self.bios_tick_when_unowned:
+            self.uc.mem_write(BIOS_STUB_SEG * 16 + PM_INT08_TICK_OFF, PM_INT08_TICK)
+        else:
+            self.uc.mem_write(BIOS_STUB_SEG * 16 + PM_INT08_OFF, PM_INT08)
         self.uc.mem_write(BIOS_STUB_SEG * 16 + PM_IRET_OFF, PM_IRET)
         self.uc.reg_write(UC_X86_REG_GDTR, (0, GDT_ADDR, GDT_SIZE - 1, 0))
         # The PSP's environment field holds the environment's *selector*
@@ -357,8 +385,10 @@ class FlatMachine(VgaDos):
 
     # --------------------------------------------------------- interrupts
     def _default_vector(self, intno):
-        return (SEL_CODE, BIOS_STUB_SEG * 16 +
-                (PM_INT08_OFF if intno == 0x08 else PM_IRET_OFF))
+        if intno == 0x08:
+            return (SEL_CODE, BIOS_STUB_SEG * 16 +
+                    (PM_INT08_TICK_OFF if self.bios_tick_when_unowned else PM_INT08_OFF))
+        return (SEL_CODE, BIOS_STUB_SEG * 16 + PM_IRET_OFF)
 
     def _ivt(self, intno):
         """The protected-mode vector, in the (seg, off) shape the shim
@@ -375,6 +405,21 @@ class FlatMachine(VgaDos):
 
     def _rm_vector_installed(self, intno):
         return bytes(self.uc.mem_read(intno * 4, 4)) != self.ivt_boot[intno * 4: intno * 4 + 4]
+
+    def guest_owns_timer(self):
+        # With `bios_tick_when_unowned` the timer is serviced either way: by
+        # the program's handler if it has one, by the BIOS's if not.
+        return super().guest_owns_timer() or self.bios_tick_when_unowned
+
+    def _bios_tick(self):
+        """What the BIOS's INT 08h does to the tick count: 0040:006C counts
+        up, and at midnight (0x1800B0 ticks) wraps to 0 and sets the
+        rollover flag at 0040:0070. (INT 1Ch's default is a bare IRET.)"""
+        n = struct.unpack("<I", bytes(self.uc.mem_read(0x46C, 4)))[0] + 1
+        if n >= 0x1800B0:
+            n = 0
+            self.uc.mem_write(0x470, b"\x01")
+        self.uc.mem_write(0x46C, struct.pack("<I", n))
 
     def _dispatch_to_guest(self, intno):
         """Raise INT `intno` in the program: a 32-bit frame, IF and TF off,
@@ -397,6 +442,9 @@ class FlatMachine(VgaDos):
             # DOS/4GW switches modes to do; the 16-bit core runs it.
             if self._rm_vector_installed(intno):
                 return self._rm_run_isr(intno)
+            if intno == 0x08 and self.bios_tick_when_unowned:
+                self._bios_tick()
+                return True
             return False
         esp = self.uc.reg_read(UC_X86_REG_ESP)
         ss_base = self._desc_base(self.uc.reg_read(UC_X86_REG_SS))
@@ -422,6 +470,12 @@ class FlatMachine(VgaDos):
         eip = self.pc()
         if eip < 2:
             return False
+        if intno == 3 and 3 in self.pm_vectors and self.uc.mem_read(eip - 1, 1)[0] == 0xCC:
+            # The one-byte `int3`. A program that installed a handler for
+            # vector 3 (Rayman does, and plants `int3` as a hook that its
+            # handler returns from) gets it delivered, as a DPMI host does.
+            # With no handler installed it is still a breakpoint exception.
+            return True
         return bytes(self.uc.mem_read(eip - 2, 2)) == bytes((0xCD, intno))
 
     def _on_intr(self, uc, intno, user):

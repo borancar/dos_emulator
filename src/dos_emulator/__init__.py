@@ -51,6 +51,7 @@ from .emulator import (
 from .sb import SoundBlaster
 from .flat import FlatMachine
 from .le import LE
+from .pmw1 import PMW1
 from .xms import XMS
 from .control import Control
 
@@ -61,5 +62,5 @@ __all__ = [
     "KEYMAP", "shift_ascii", "CP437", "MODE_GEOM", "CGA4", "CGA16", "PORTS",
     "DOS_FN", "VGA_A000", "VGA_B800", "VGA_B000", "XMS_STUB_SEG", "XMS_INT",
     "MEM_SIZE", "PSP_SEG", "ENV_SEG", "IPS_8086_8MHZ", "PIT_HZ",
-    "SoundBlaster", "XMS", "Control",
+    "SoundBlaster", "XMS", "Control", "LE", "PMW1",
 ]

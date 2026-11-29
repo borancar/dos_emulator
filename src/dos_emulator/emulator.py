@@ -1951,6 +1951,27 @@ class VgaDos(DosMachine):
         el = self._elapsed()
         if port != 0x3DA:
             self.da_streak = 0
+        if self.vga_registers_readable and port in (0x3C4, 0x3C5, 0x3CE, 0x3CF, 0x3D4, 0x3D5):
+            # The sequencer, graphics controller and CRTC read back what was
+            # written. A program that saves the card's state with `out idx`/
+            # `in data` and restores it later (Rayman, around its mode-X
+            # set-up at 0x114609) gets zeros otherwise and restores a map mask
+            # of 0 and chain-4 it never had: every plane write is then lost.
+            if port == 0x3C4:
+                return self.seq_index & 0xFF
+            if port == 0x3C5:
+                if self.seq_index == 2:
+                    return self.map_mask
+                if self.seq_index == 4:           # memory mode: chain-4 is bit 3
+                    return 0x0E if self.chain4 else 0x06
+                return 0
+            if port == 0x3CE:
+                return self.gc_index & 0xFF
+            if port == 0x3CF:
+                return self.gc[self.gc_index] if 0 <= self.gc_index <= 8 else 0
+            if port == 0x3D4:
+                return self.crtc_index & 0xFF
+            return self.crtc.get(self.crtc_index, 0) & 0xFF
         if port == 0x3DA:
             # A read here resets the attribute controller's index/data
             # flip-flop. Programs rely on that to resynchronise before
@@ -2493,6 +2514,9 @@ class VgaDos(DosMachine):
             ((cur ^ val) if (al & 0x80) else ((cur & ~mask) | val)) & 0xFF]))
 
     mode_set_resets_hardware = False
+    # Reads of the sequencer/GC/CRTC data ports return what was written. Off by
+    # default: the 8086 games and DD were measured with zeros there.
+    vga_registers_readable = False
 
     def _bios_mode_hardware(self):
         """What a VGA BIOS mode set programs into the sequencer, the
