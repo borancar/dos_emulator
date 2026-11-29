@@ -1836,9 +1836,9 @@ match headless" and "has been played" are different lines.
 ### Use the C runner, and know where it stops
 
 **For a 32-bit DOS/4GW game, start in the C runner, not in the Python
-emulator.** It lives in `dos_emulator/runner` and a game project supplies only
+emulator.** It lives in `dos_emulator/src/runner` and a game project supplies only
 a description of itself - paths, environment, the card, hooks for anything
-peculiar - and builds two binaries from it (`runner/README.md` there has the
+peculiar - and builds two binaries from it (`src/runner/README.md` there has the
 interface and the build). Starting in Python and porting each service to C
 afterwards is how the first two projects were done, and it meant every
 service was written twice before the game ran at speed once.
@@ -1978,7 +1978,7 @@ worked:
 The runner embeds Lua. A script file, or a shell on a Unix socket, can wait,
 move and click the mouse, press keys, take a screenshot, read a pixel, and
 read and write guest memory - in both builds, with a window or without
-(`runner/README.md` has the calls).
+(`src/runner/README.md` has the calls).
 
 - **Wait on what the game does, not on how long it usually takes.** The
   runner records every file the game opens; `wait_open("back1", 90)` returns
@@ -2042,7 +2042,7 @@ Python machine, the C runner, the flat image and the disassembly. Keep it that
 way; a project with two address spaces spends its time converting.
 
 ```sh
-T=../dos_emulator/runner/tools                                    # the pinned checkout
+T=../dos_emulator/src/runner/tools                                # the pinned checkout
 python3 $T/codemap.py --exe GAME.EXE --json out/codemap.json      # once
 MYGAME_BREAK=0x13adca ./mygame > out/the.log                      # Unicorn build
 python3 $T/trapmap.py --exe GAME.EXE --map out/codemap.json \
@@ -2312,7 +2312,7 @@ invalidating a figure someone is about to publish.
 
 **The C runner is consumed as source, at a pinned commit.** A game project's
 runner directory holds its `game.c` and a five-line makefile that includes
-upstream's `runner/runner.mk`; the upstream `runner/README.md` has the
+upstream's `src/runner/runner.mk`; the upstream `src/runner/README.md` has the
 interface. Point the makefile at a checkout pinned the same way the Python
 dependency is - a submodule, or a sibling checkout whose commit `STATUS.md`
 names. **Do not copy the runner's files into the project and edit them**: that
@@ -2352,7 +2352,7 @@ For a hosted 32-bit game the deliverable directory is the runner (`runner/`),
 and it has a complication a transcription does not: it builds against
 upstream's runner sources, which a subtree of that one directory does not
 contain. Nobody has published one this way yet. Until a project settles it,
-the honest choices are a pinned copy of upstream's `runner/` and
+the honest choices are a pinned copy of upstream's `src/runner/` and
 `third_party/lua` kept *unedited* under the project's runner directory, with
 the commit recorded beside it, or a subtree README that says which commit of
 `dos_emulator` to check out next to it. Decide before the first push, since

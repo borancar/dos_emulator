@@ -22,7 +22,7 @@ Two builds share the IO layer:
 - **Not for 16-bit real-mode games.** It does not run one as a machine. Its
   16-bit core runs real-mode code that a 32-bit game calls through DPMI, in
   the Unicorn build only. A 16-bit game belongs to the Python emulator in
-  `../src`.
+  `../dos_emulator`.
 - **LE executables under the DOS/4GW contract only.** No PMODE/W `PMW1`, no
   `LX`, no Phar Lap, no DJGPP.
 - **x86 Linux only**, as a 32-bit process. The native build uses
@@ -30,7 +30,7 @@ Two builds share the IO layer:
 - **Only the hardware two games asked for** - see *What it answers*.
 - **Not a reference.** It writes real files by default, has no single-step
   debugger and no snapshots, and nothing here has been compared with a real
-  machine. `../STATUS.md` says what has been checked.
+  machine. `../../STATUS.md` says what has been checked.
 
 ## Using it from a game project
 
@@ -40,7 +40,7 @@ The game project keeps one C file describing the game, and a makefile:
 # mygame/runner/Makefile
 NAME       := mygame
 GAME_SRC   := game.c
-DOS_RUNNER := ../dos_emulator/runner     # a pinned checkout
+DOS_RUNNER := ../dos_emulator/src/runner # a pinned checkout
 WITH_CD    := 1                          # MSCDEX and CD audio; needs libvorbisfile
 include $(DOS_RUNNER)/runner.mk
 ```
@@ -92,7 +92,7 @@ add the hook or the service here.
 
 **Needs**, all as 32-bit libraries: SDL3; Unicorn for `NAME`; with
 `WITH_CD=1`, libvorbisfile, libvorbis and libogg (and the vorbis headers).
-Lua 5.5.1 is built from `../third_party/lua`. The makefile uses
+Lua 5.5.1 is built from `../../third_party/lua`. The makefile uses
 `/usr/bin/gcc` and `/usr/bin/ld` when they exist, whatever `CC` and `PATH`
 say: a toolchain from elsewhere links a C library that cannot load the
 system's 32-bit ones. `make CC=...` overrides.
@@ -275,7 +275,7 @@ Only what a game has asked for. Everything else is reported as unanswered.
 
 ## Licences
 
-GPL-2.0-only, as the rest of this repository. Lua (`../third_party/lua`) is
+GPL-2.0-only, as the rest of this repository. Lua (`../../third_party/lua`) is
 MIT and unmodified; its notice is at the end of `lua.h`.
 
 Nothing of any game is here. A game's executable and data are read from the

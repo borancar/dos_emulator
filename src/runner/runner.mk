@@ -4,7 +4,7 @@
 #
 #   NAME       := mygame            # builds $(NAME) (Unicorn) and $(NAME)n (native)
 #   GAME_SRC   := game.c            # defines `game` (game.h), and the project's hooks
-#   DOS_RUNNER := ../dos_emulator/runner
+#   DOS_RUNNER := ../dos_emulator/src/runner
 #   WITH_CD    := 1                 # optional: MSCDEX and CD audio; needs libvorbisfile
 #   include $(DOS_RUNNER)/runner.mk
 #
@@ -16,7 +16,7 @@ NAME       ?= game
 GAME_SRC   ?= game.c
 WITH_CD    ?= 0
 GAME_CFLAGS ?=
-LUA_DIR    ?= $(DOS_RUNNER)/../third_party/lua
+LUA_DIR    ?= $(DOS_RUNNER)/../../third_party/lua
 
 # The system's compiler and linker where they exist: another toolchain first
 # in PATH links a C library that cannot load the system's 32-bit libraries.

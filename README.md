@@ -48,7 +48,7 @@ dependencies = [
 - **The Python emulator** (`src/dos_emulator`), the reference: an 8086 PC for
   16-bit real-mode programs, and a 386 in flat mode with the DOS/4GW contract
   (`FlatMachine`, `LE`) for 32-bit ones. The rest of this page is about it.
-- **The C runner** ([`runner/`](runner/README.md)), a way to *host* a 32-bit
+- **The C runner** ([`src/runner/`](src/runner/README.md)), a way to *host* a 32-bit
   DOS/4GW game: the game's own code run under Unicorn or on the host CPU,
   with the DOS, DPMI and hardware it expected written once, in C, for every
   game. A game project supplies a description of itself and builds against
@@ -157,7 +157,7 @@ before pushing.
 | `src/dos_emulator/xms.py` | an XMS driver: the `INT 2Fh` hook, handles, and block moves |
 | `src/dos_emulator/control.py` | the control socket: keys, captures and a debugger into a running machine |
 | `src/dos_emulator/flat.py`, `le.py` | a 386 in flat mode with DOS/4GW's DPMI contract, and the LE loader |
-| `runner/` | the C runner for 32-bit DOS/4GW games: the IO layer, two CPU backends, Lua control, and its tools |
+| `src/runner/` | the C runner for 32-bit DOS/4GW games: the IO layer, two CPU backends, Lua control, and its tools |
 | `third_party/lua/` | Lua 5.5.1, unmodified, which the runner embeds |
 | `src/dos_emulator/__init__.py` | what a dependent project imports |
 | `skills/dos-game-reconstruction/` | the method: how to reverse a DOS game and reconstruct it, and how to prove the result |

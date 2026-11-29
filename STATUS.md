@@ -260,7 +260,7 @@ on before pressing replaced the wall-clock scripts that missed.
 
 ## The C runner
 
-`runner/`, for 32-bit DOS/4GW games: `runner/README.md` says what it is and
+`src/runner/`, for 32-bit DOS/4GW games: `src/runner/README.md` says what it is and
 lists every function it answers. It was extracted on 2026-11-29 from the
 runners of the Destruction Derby and Worms projects, which had diverged, and
 merged: the newer one's fixes, the older one's 16-bit core and its hooks for
@@ -330,7 +330,7 @@ The end-of-run census of those runs is the list of what was exercised:
   transfer and auto-init stereo playback at a 40h time constant (Destruction
   Derby)
 
-Every other function `runner/README.md` lists was carried from the source
+Every other function `src/runner/README.md` lists was carried from the source
 projects - where some were seen under the Python machine or in screens these
 runs do not reach - and had no caller here: among them INT 21h file creation,
 deletion and memory by selector (3Ch, 41h, 48h-4Ah, 5Bh), every descriptor

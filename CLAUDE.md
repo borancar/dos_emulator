@@ -52,13 +52,13 @@ can escape, nothing is reproducible.
 
 ## The C runner
 
-`runner/` hosts 32-bit DOS/4GW games: the game's own code under Unicorn or on
+`src/runner/` hosts 32-bit DOS/4GW games: the game's own code under Unicorn or on
 the host CPU, with DOS, DPMI and the hardware in C. It is shared the same way
 the Python is, and the rules above hold for it with these particulars:
 
 - **Nothing game-specific** means no game's name, address, path, environment
-  or `PREFIX_` in `runner/`. A game is a `game_t` in *its* repository
-  (`runner/game.h`); what is peculiar to it goes behind a hook there. A change
+  or `PREFIX_` in `src/runner/`. A game is a `game_t` in *its* repository
+  (`src/runner/game.h`); what is peculiar to it goes behind a hook there. A change
   that needs to know about one game is a missing field or hook.
 - **The interface is `game.h` and `runner.mk`.** Projects build against them
   from a pinned checkout. Add fields and hooks; do not change the meaning of
@@ -80,7 +80,7 @@ the Python is, and the rules above hold for it with these particulars:
 - **C conventions**: `stdint` types, a register keeps its width; SDL3 for the
   window, input and sound, and nothing else; hex for addresses, decimal for
   quantities; one way out on SIGINT, SIGTERM and SIGHUP.
-- **Comments in `runner/` state the constraint and nothing else**, and
+- **Comments in `src/runner/` state the constraint and nothing else**, and
   anything standing in for a DOS, DPMI, BIOS or hardware service names the
   interrupt and function, or the port. This is deliberately not the Python
   side's convention of citing the game in the comment: which game exercised
@@ -149,7 +149,7 @@ In particular:
 
 - Python 3, `unicorn` and `pygame-ce`, and nothing else — this has to be easy
   to drop into a project. Managed with `uv`; `uv sync` sets up, `uv run
-  dos-emulator` runs. (`runner/tools/codemap.py` alone wants `capstone`, and
+  dos-emulator` runs. (`src/runner/tools/codemap.py` alone wants `capstone`, and
   says so.)
 - The runner is C11 built 32-bit with the system's `gcc`, against SDL3,
   Unicorn for the debuggable build, and libvorbisfile when a game has a CD.
