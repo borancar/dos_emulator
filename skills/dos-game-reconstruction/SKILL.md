@@ -1,6 +1,6 @@
 ---
 name: dos-game-reconstruction
-description: Reverse-engineer a DOS game binary and reconstruct it as modern C. Use when porting a DOS executable to C/SDL from its disassembly, building an emulator as a correctness reference, transcribing 16-bit assembly routines, or verifying a port against the original. Covers EXEPACK recovery, layered emulation, differential per-routine verification, frame lockstep, reaching unreached code, and cycle-accurate timing.
+description: Reverse-engineer a DOS game binary and reconstruct it as modern C. Use when porting a DOS executable to C/SDL from its disassembly, building an emulator as a correctness reference, transcribing 16-bit assembly routines, or verifying a port against the original. Also use for a 32-bit protected-mode DOS game (DOS/4GW, an LE executable), which is hosted rather than transcribed - its own code run natively with only DOS, DPMI and the hardware rewritten in C. Covers telling the two kinds apart, EXEPACK recovery, layered emulation, differential per-routine verification, frame lockstep, reaching unreached code, cycle-accurate timing, and for 32-bit games the C runner's Unicorn and native builds, fault-to-routine tracing and Lua scripting.
 ---
 
 # Reconstructing a DOS game in C
@@ -13,7 +13,66 @@ because it looks right on screen.
 A blitter can be wrong in ways that still draw something plausible. A routine
 is done when the original has been run against it and the two agreed.
 
+## First: which kind of DOS program is this?
+
+**Settle this before anything else, because the two kinds are worked in
+different ways and most of this document is about only one of them.**
+
+- **16-bit real mode** - an `MZ` executable and nothing after it, segments and
+  offsets, `int 21h` with pointers in `DS:DX`. Usually 1981 to about 1993.
+  **Everything in this document applies as written**, and the deliverable is a
+  transcription of the game into C.
+- **32-bit protected mode under a DOS extender** - an `MZ` stub followed by a
+  linear executable, flat 32-bit pointers, a `DOS4GW.EXE` beside the game or
+  bound into it. Usually 1993 onwards. **Go to *32-bit protected-mode games*
+  below.** The original code is not transcribed at this stage: it runs as it
+  is, natively, and only what it asked of DOS, DPMI and the hardware is
+  written. The standing goal, *Transcribe. Do not implement.*, the pointer
+  conversion and the per-routine verifier are the 16-bit method and do not
+  describe that work.
+
+How to tell, in the order that settles it fastest:
+
+```sh
+xxd -s 0x3c -l 4 GAME.EXE         # e_lfanew: where a newer header would be
+strings -n 6 GAME.EXE | grep -i -m5 'dos/4g\|watcom\|pmode\|causeway\|phar lap\|go32'
+ls | grep -i 'dos4gw\|pmodew\|cwsdpmi'
+```
+
+- **The two bytes at `e_lfanew`.** `LE` is a linear executable, and that is
+  the format the C runner loads. Nothing sensible there, or an offset past the
+  end of the file, is a plain real-mode `MZ`. `NE` is 16-bit protected mode
+  (Windows, or DOS/16M) and neither method here covers it. An executable with
+  the extender *bound in* may keep its `LE` header behind a second stub, where
+  the first `MZ`'s `e_lfanew` does not point; search for `LE\0\0` before
+  concluding there is none.
+- **The run-time's banner.** `WATCOM C/C++32 Run-Time system` is the commonest
+  32-bit answer. A Turbo C, Borland C++ or Microsoft C banner with no `LE` is
+  the 16-bit world, and step 3 of *The order of work* takes it from there.
+- **The disassembly.** Decode the entry as 16-bit and as 32-bit; only one
+  reads as code. `push ebp / mov ebp, esp` prologues by the hundred are a
+  32-bit compiler's.
+
+**Other extenders exist, and the C runner does not load them.** PMODE/W's
+compressed `PMW1`, `LX`, Phar Lap's `P3`, CauseWay's `3P` and DJGPP's COFF
+behind a `go32` stub are all 32-bit flat programs to which the *approach* of
+the 32-bit section applies, but the runner's loader reads `LE` and nothing
+else, and its DPMI answers are the ones two DOS/4GW games asked for. A game in
+another format needs a loader written first - say so rather than assume it
+works.
+
+**A 32-bit game can still contain 16-bit code**, and it matters: a sound
+library that loads a real-mode driver (Miles' `.DIG` and `.MDI` files, reached
+through a simulated interrupt) is 16-bit code inside a 32-bit game. That is
+not a reason to treat the game as 16-bit. It is a piece of IO, and the 32-bit
+section says what to do with it.
+
 ## The standing goal: transcribe everything discoverable, then ask
+
+*This is the goal for a 16-bit real-mode game, and for any stage of any
+project that is transcribing. It is not the goal while hosting a 32-bit game's
+own code: there the work is the IO layer, and "done" is defined in the 32-bit
+section.*
 
 **The default mode of work is autonomous bulk transcription.** Before involving
 the user in anything, port every routine the code map can reach on its own.
@@ -1399,6 +1458,9 @@ ones differ.
 
 ## Traps that cost real time
 
+*The traps of hosting a 32-bit game are a separate list, at the end of the
+32-bit section.*
+
 - **Sound came from an interrupt, so it must not come from the game loop.**
   A game of this era ticks its music driver from the timer ISR - the PIT calls
   it fifty to a hundred times a second whatever the program is doing - and the
@@ -1505,6 +1567,7 @@ ones differ.
   were tested and rejected one after another. **When a difference survives
   every hypothesis about the thing you are checking, start doubting the thing
   you are checking it against.**
+- **Do not compare against DOSBox, or propose it, unless the user asks.**
 - **Check the reference against a second reference before believing a score.**
   A comparison that lands near its own noise floor is more often a broken
   instrument than a broken result. PC Lemmings' level scored 59.59% against
@@ -1722,13 +1785,463 @@ Rules that keep it worth reading:
   the file. A status document that only ever gains claims is a marketing
   document.
 
+## 32-bit protected-mode games: host the original code, rewrite only the IO
+
+A game compiled for a DOS extender is **32-bit flat-model x86, and the host is
+an x86 too.** Its pointers are linear addresses and its routines are ordinary
+compiler output. Mapped into a 32-bit process at the addresses its loader
+would have given it, it *is* a program for this CPU. What it cannot do on a
+modern system is what it did through `int 21h`, `int 31h`, the BIOS, the VGA
+registers, the timer, the interrupt controller, the keyboard controller and
+the sound card. **That boundary is the whole of what gets written**, and the
+result is a *hybrid native runner*: the original's own code, with a C program
+as its machine.
+
+This is a different deliverable from a transcription, and the difference has
+to stay visible:
+
+- **Nothing of the game's logic is rewritten at this stage**, so nothing of it
+  can be transcribed wrongly - and nothing about it is understood either. A
+  runner that plays the whole game proves the IO layer and says nothing about
+  what any routine does.
+- **No routine in the runner is a transcription of one in the binary.** If a
+  piece of the original is replaced - a 16-bit sound driver that a native
+  build cannot execute - it is replaced as IO, from its observable surface,
+  and checked against the real one call by call.
+- **Transcribing the 32-bit code into C may come later** in a project, in its
+  own directory beside the runner. **No method for that has been proven here.**
+  The 16-bit sections of this document were earned on 16-bit games; do not
+  assume they transfer, and do not invent a procedure and write it down as if
+  it had been used. When a project does it, the method goes here afterwards.
+
+### What "done" means here
+
+Not a coverage figure. The claims a hosting project can make, weakest first,
+each needing its own evidence:
+
+1. the game loads and reaches its first screen
+2. each screen and mode reached, with scripted input, in **both** builds
+3. every service the game asked for in those runs was answered - the
+   runner's report of unanswered services is empty, or each entry is a
+   written-down decision (a film player it will not start, a network it does
+   not have)
+4. what it draws and plays agrees with an independent machine at deterministic
+   points
+5. a person has played it: a real window, a real keyboard and mouse, the
+   sound heard
+
+`STATUS.md` says which of these holds for which part of the game. "Reaches a
+match headless" and "has been played" are different lines.
+
+### Use the C runner, and know where it stops
+
+**For a 32-bit DOS/4GW game, start in the C runner, not in the Python
+emulator.** It lives in `dos_emulator/runner` and a game project supplies only
+a description of itself - paths, environment, the card, hooks for anything
+peculiar - and builds two binaries from it (`runner/README.md` there has the
+interface and the build). Starting in Python and porting each service to C
+afterwards is how the first two projects were done, and it meant every
+service was written twice before the game ran at speed once.
+
+What the C runner is, exactly, so that nothing is asked of it that it does not
+do:
+
+- it loads **`LE` executables** and answers the **DOS/4GW** contract. Not
+  other extenders' formats
+- it runs **32-bit games on x86 Linux**. The native build is a 32-bit process
+  using `modify_ldt`, `memfd_create` and signals; nothing about it is portable
+- it does **not** run a 16-bit real-mode program as a whole machine. Its
+  16-bit core exists only to run real-mode code a 32-bit game *calls* - a
+  sound driver - and only in the Unicorn build. **A 16-bit game stays with the
+  Python emulator and the rest of this document**
+- its hardware is what two games needed: VGA mode 13h, chained and unchained;
+  a Sound Blaster's 8-bit DMA output; MSCDEX with CD audio; an INT 33h mouse.
+  No text mode, no 16-colour planar modes, no OPL, no 16-bit samples, no
+  joystick. The upstream `STATUS.md` has the current list, and it separates
+  *exercised* from *present*
+- it has no single-step debugger: a breakpoint prints and the game runs on.
+  The Python emulator's control socket can stop, step and look around - it
+  was built on the 16-bit machine, so try a verb on a flat one before
+  depending on it
+
+**The Python emulator's `FlatMachine` is still wanted**, for a different job:
+it is the second machine (see *What checks the runner* below), and it keeps
+the guest's writes in memory always, where the runner writes real files
+unless `<PREFIX>_READONLY` is set.
+
+### Two builds, in this order
+
+The same IO layer, linked against two CPUs. They are not alternatives; each
+does something the other cannot.
+
+1. **The Unicorn build** - the game's code under a CPU emulator, over the
+   same memory at the same addresses. Slow, and **the debuggable one**: an
+   address breakpoint that prints the registers and stack, a write watch on a
+   range, a memory dump taken the first time an address is reached, a ring of
+   the last basic blocks printed with any fault. It also carries a 16-bit core,
+   so a real-mode driver the game loads actually runs. **Bring a new game up
+   here.**
+2. **The native build** - the host CPU executes the game. `int`, `in`, `out`,
+   `cli`, `sti` and `hlt` are privileged at ring 3 and fault; the fault
+   handler decodes the instruction, serves it from the same IO layer and
+   resumes after it. Hardware interrupts are signals on the game's thread.
+   This is the deliverable, and it is where timing, sound and feel are
+   judged. It has **no breakpoints, no watch and no block trace**: when it
+   faults it prints the registers, the stack and the last interrupts
+   delivered, and anything deeper is reproduced under the Unicorn build.
+
+**A fault in the native build that the Unicorn build does not reproduce is a
+finding about the native backend**, not about the game: the interrupt-flag
+model, a delivery into the wrong context, an instruction form the fault
+decoder does not know. Those are fixed upstream.
+
+### Discovering what the game asks for
+
+The loop that replaces "transcribe the next routine":
+
+1. **Run it.** The runner answers what it knows and **reports what it does
+   not**: an `[unhandled]` line naming the interrupt and function, or the
+   port, with the registers and the top of the stack, once per distinct
+   request. The same requests are counted and listed again in the report
+   every run ends with, under *unanswered services*. A developer switch
+   (`<PREFIX>_STRICT=1`) stops the run at the first one instead, which is the
+   right mode while bringing a game up.
+2. **Find who asked.** The runner's `tools/trapmap.py log` puts each reported
+   address in
+   its routine and turns the stack words into a backtrace - every word that
+   has a `call` just before it. Compiled 32-bit code keeps no frame chain, so
+   a stale return address can appear among the live ones; read the list as
+   candidates.
+3. **Read that routine** in the disassembly, far enough to know what it
+   expects back: which registers it reads afterwards, whether it tests carry,
+   what it does on failure. **This is the one place the method's rule about
+   reading applies in full** - a service answered from what the interrupt
+   list says it *should* return, without reading what this caller does with
+   the answer, is the same mistake as implementing a routine from its
+   observed behaviour.
+4. **Answer it, in the right place.** Something any DOS/4GW game could ask -
+   an INT 21h function, a DPMI call, a DSP command, a VGA register - goes
+   upstream into the runner. Something that is this game's alone goes in the
+   project, behind one of the runner's hooks. The comment on the answer names
+   the interrupt and function or the port.
+5. **Run again, to the next one.**
+
+Rules that keep the loop honest:
+
+- **Answer what has been asked, and nothing else.** A service implemented
+  because it is in the DPMI specification, with no caller, is untested code
+  that reads as a feature. Both first projects kept to this, and the list of
+  what a game asks is short: Worms uses seven DPMI functions.
+- **A quiet wrong answer is worse than a loud missing one.** Unanswered must
+  never mean "returned with the registers unchanged and carry as the caller
+  left it" - that reads as success. The runner fails the call *and* reports
+  it. When adding a service, keep that property for the functions of it you
+  did not write.
+- **A refusal is an answer, and is still listed.** A game that tries to start
+  another program is told the file was not found, carries on, and the attempt
+  stays in the unanswered list so that the decision is visible in every log.
+- **The report's census is evidence.** Which interrupts, which INT 21h
+  functions, which DPMI functions, which ports were read, how many times - a
+  run prints all of it. Two machines that disagree about the *counts* at the
+  same point in the game disagree about something real.
+- **The runner's `tools/codemap.py --ints`** lists the static `int` sites with the `AX`
+  loaded before each. It is a preview of the list, not a substitute: compiled
+  runtimes reach most interrupts through one `int386`-style table, which the
+  static map sees as a single site.
+
+### Real-mode code inside a 32-bit game
+
+A sound library that loads a 16-bit driver into DOS memory and calls it
+through DPMI's simulated interrupt is the commonest case. The order that
+worked:
+
+1. **Run the real driver first**, in the Unicorn build, on its 16-bit core.
+   It will program the emulated card through the same ports as everything
+   else. This finds out whether the *card* is modelled well enough - a driver
+   is a far stricter test of a Sound Blaster model than a game's own mixer.
+2. **Map the driver's surface** from its disassembly and a trace of every
+   call (`<PREFIX>_RMTRACE` prints the registers in and out): the functions,
+   what each returns, and **what it writes into memory the 32-bit side reads
+   directly**. The library does not only call its driver; it reads the
+   driver's data block.
+3. **Write the stand-in as IO**, in the game project, behind the runner's
+   real-mode-interrupt hook. The native build has no 16-bit core and cannot
+   do without it.
+4. **Check it against the real driver per call**: with both present in the
+   Unicorn build, run the real one on the real block and the stand-in on a
+   copy with the same registers, and compare every register and every byte
+   after each call. That is the per-routine differential method of this
+   document, applied to the one thing that was replaced.
+
+### Reaching a state: Lua, not the wall clock
+
+The runner embeds Lua. A script file, or a shell on a Unix socket, can wait,
+move and click the mouse, press keys, take a screenshot, read a pixel, and
+read and write guest memory - in both builds, with a window or without
+(`runner/README.md` has the calls).
+
+- **Wait on what the game does, not on how long it usually takes.** The
+  runner records every file the game opens; `wait_open("back1", 90)` returns
+  when the game opens a file with that in its name. A loading screen is then
+  waited for by the file it loads, and a script survives a slower host.
+  Screens that open nothing get fixed waits, and those are the ones that
+  break.
+- **Wait on memory or a pixel for the rest**: `wait_until(function() ... end)`
+  polls any condition.
+- **A script yields or is stopped.** Lua runs on the runner's main loop. Under
+  the Unicorn build the game stands still while Lua runs; under the native
+  build it runs on beside it, so two reads of guest memory can straddle a
+  frame. A chunk that runs two seconds without waiting is ended with an
+  error, and the game carries on.
+- **Keep the scripts in the game project**, with the coordinates explained.
+  "Click at (252, 414)" is a fact about one game's menu.
+- **Use the shell to find the next step** - look at a screenshot, try a click,
+  read a variable - and move what worked into the script.
+- There are no breakpoints from Lua.
+
+### What checks the runner
+
+**A runner cannot be its own reference**, and the two builds share the whole
+IO layer, so their agreeing proves only that the two CPUs execute the game the
+same way. What is independent, and of what:
+
+- **The Python `FlatMachine`** runs the same executable under a separately
+  written machine: its own loader, its own DOS and DPMI code, its own VGA and
+  sound card, a different host for the CPU. Agreement with it at a
+  deterministic point - a frame, a memory range dumped when an address is
+  first reached, the service census - is real evidence about the loader, the
+  CPU boundary and the hardware models. It is **weaker evidence about a
+  service both got from one reading of one document**: the C models were
+  ported from the Python ones, and a misunderstanding of a DSP command can be
+  in both.
+- **The original's own code is a check on the IO layer.** A game that
+  calibrates a delay loop, tests its sound card's interrupt, verifies its CD
+  or times its own frames will notice a machine that is wrong, and usually
+  says so by exiting. Read its exit code and its messages; a sound-card test
+  that takes eight attempts is a finding.
+- **A replaced piece is checked against the piece it replaces**, per call, as
+  above.
+
+**When the C runner and the Python machine answer one service differently,
+that is a bug in one of them**, and which one is settled by the caller's code,
+or the hardware's documentation - not by which was written
+first. Fix it upstream in the one that is wrong; a game project that works
+around a divergence locally has hidden a bug from the next game.
+
+**Keep the reference run cheap enough to use.** The Python machine is slow -
+single-digit frames a second while a game writes planar video memory - so
+script it to the point of interest, skip intros with keys, and compare there,
+rather than expecting it to keep pace.
+
+### Tracing a fault to its routine
+
+Every report the runner prints carries addresses: `[break]`, `[watch]`,
+`[dump]`, `[cpu]` (a fault), `[unhandled]`. All addresses are **linear
+addresses after loading** - LE base plus the load delta - and the same in the
+Python machine, the C runner, the flat image and the disassembly. Keep it that
+way; a project with two address spaces spends its time converting.
+
+```sh
+T=../dos_emulator/runner/tools                                    # the pinned checkout
+python3 $T/codemap.py --exe GAME.EXE --json out/codemap.json      # once
+MYGAME_BREAK=0x13adca ./mygame > out/the.log                      # Unicorn build
+python3 $T/trapmap.py --exe GAME.EXE --map out/codemap.json \
+        --names names.json log out/the.log
+```
+
+- Reproduce under the **Unicorn** build, where the block trace and the watch
+  exist. The native build's fault report is enough to find the routine and
+  rarely enough to find the cause.
+- **Interrupt handlers are installed by address and never called**, so a
+  recursive-descent map folds each into whatever routine precedes it. Name
+  them as handlers in the project's names file and the map splits them out.
+- **The native build can count every trap by instruction**
+  (`<PREFIX>_SITES=file`), and `trapmap.py sites` groups the counts by
+  routine. That table is the profile of the native build: two routines - the
+  runtime's `cli; ret` and `sti; ret` - were eleven million signals a minute
+  in one game, and nothing else came close.
+- The names file is the project's reading of the binary. A guess says it is a
+  guess.
+
+### Comparing frames, and what makes two right frames differ
+
+The three-image comparison of *When a comparison differs* applies unchanged.
+What is particular to a hosted game:
+
+- **Compare at a deterministic point, never at a time.** Two machines of very
+  different speed are at different frames at the same second. Capture when
+  an address is reached, when a file has been opened, or when a variable has
+  a value.
+- **Two captures of one screen can both be right and differ.** A game that
+  picks a theme, a landscape or scenery at random differs between two runs of
+  the *same* machine. Measure that first - same machine, same script, twice -
+  and compare only what is stable. In Worms the bottom panel of team select
+  was identical between machines while 11,000 pixels of scenery above it
+  differed between two runs of one.
+- **The palette is part of the picture.** Four palette entries of an
+  otherwise fixed panel belonged to the randomly chosen theme. A difference
+  confined to a few indices is a palette load, not a blitter.
+- **An animation caught in two phases is not a difference.** A flashing
+  button was the whole of a 1,931-pixel disagreement between two builds.
+  Look at the difference image before counting.
+- **The frame's height is the CRTC's.** Mode 13h scans 400 lines and doubles
+  each; a game that writes 0 to the maximum-scan-line register is showing 320
+  by 400. A composer fixed at 200 rows shows the top half, and it looks like
+  a cropped picture rather than a bug.
+- **Compare indices where you can.** A rendered RGB comparison cannot see two
+  palette entries holding one colour, and a 6-bit DAC value widened two
+  different ways (`v << 2 | v >> 4` against `v * 255 / 63`) differs by one in
+  every mid-tone.
+- **A capture taken through the wrong door can be black.** The Python control
+  socket's indexed `screen` verb returned black in Mode X in one project
+  where its `snap` did not. A black reference is checked before it is
+  believed.
+
+### Traps that cost real time, 32-bit
+
+Each of these was a wrong belief first. The loader and the machine:
+
+- **An LE's data-pages offset counts from the start of the file**, the `MZ`
+  stub included, not from the LE header. Every page landed 0x2A50 bytes off
+  and the entry point disassembled as garbage.
+- **The LE's object bases are preferences.** Code at 0x10000 and data at
+  0x80000 sit inside the megabyte the extender keeps for DOS and the VGA, and
+  the game clears the screen at `ds:[0xa0000]`. Relocate every object above
+  it, by one delta, and let the fixups make the addresses agree.
+- **Write only the objects into memory.** A flat image is zero below the
+  first object; copied from linear 0 it wiped the BIOS data area, a sound
+  driver read the CRTC base port as 0 and polled port 6 for a retrace.
+- **The first 64 KB cannot be mapped by a process, and games use it.** A
+  store through a null pointer lands in the interrupt vector table under
+  DOS/4GW and harms nothing. The runner keeps a buffer for those addresses
+  and the native build decodes the faulting access into it.
+- **The PSP names the environment by selector, and the CPU backend chooses
+  the selectors.** A PSP built before the backend had chosen them held 0;
+  every `getenv` failed, and the only symptom was a game with no sound,
+  because that is what it did without its configuration variable.
+- **A DPMI client's default handlers are 32-bit**, entered and left with a
+  32-bit frame and `iretd`. A game's timer handler chains to the previous
+  INT 08h; a 16-bit stub there mis-pops the frame.
+- **Software `int nn` and CPU exceptions arrive at one Unicorn hook with one
+  number.** `int 10h` reads as exception 16. Look at the two bytes behind
+  EIP: a software interrupt leaves its `cd nn` there.
+- **Unicorn starts the x87 control word at zero** - single precision, every
+  exception unmasked. Set 0x037F.
+- **`uc_reg_read` of a 16-bit register fills two bytes.** Read into an
+  uninitialised `uint32_t`, a segment came back with garbage above it and a
+  comparison with a sentinel address never matched.
+- **Write back only what a service changed, from inside a Unicorn hook.**
+  Writing EIP from a hook is a jump and flushes the translation state; done
+  for every `int 21h`, a third of a million a second during a delay
+  calibration, it corrupted the guest's stack at random.
+- **Unicorn's timeout is too coarse to pace a timer.** Its thread woke 83
+  times a second against a 140 Hz interrupt and the game, checking its own
+  timer, exited. End slices from a block hook that reads the clock - **and
+  exempt a nested run from that hook.** A handler run to its `iretd` from C,
+  after the slice's deadline had passed, was stopped at its first check,
+  reported as "did not return", and the instruction pointer restored into the
+  middle of it.
+- **A real-mode call cannot run inside the hook that asked for it.** An
+  interrupt arriving meanwhile goes to the game's protected-mode handler, on
+  the 32-bit core, which cannot be re-entered from its own hook. Defer the
+  call to the end of the slice.
+- **A real-mode call needs the hardware to keep running.** A driver's
+  interrupt test starts a four-byte DMA transfer and waits for the IRQ; with
+  the card clocked only between the 32-bit core's slices, nothing arrived,
+  each attempt timed out after half a second, and no playback ever started.
+
+The hardware:
+
+- **A word `out` is two byte `out`s.** `out dx, ax` to 0x3C4 is `outpw()`:
+  index in AL, data in AH. Taking the low byte only left the map mask alone
+  and every plane's pixels went to plane 0.
+- **A BIOS mode set reprograms the card.** A game unchains mode 13h for its
+  menus, sets mode 13h again for the race and draws linear, trusting the BIOS
+  to have chained it back.
+- **The VGA's registers must read back as the BIOS left them.** A game that
+  unchains by reading a register, changing a bit and writing it back gets
+  whatever the model returns for the bits it did not change.
+- **A write to several planes at once cannot be recovered from a copy.** The
+  native build maps one plane at A000; for a mask naming several, a scratch
+  copy diffed afterwards loses a store of the value already there - a clear
+  to zero over zeros. Make the window inaccessible and decode each store.
+- **An 8237 loads its current registers with its base registers.** A game
+  that repoints the DMA channel at its other buffer on every block, without
+  restarting the DSP, plays one buffer for ever on a model that reloads only
+  on auto-init.
+- **The in-service bit is set before the handler's first instruction.** A
+  sound driver's IRQ 7 handler reads the PIC's in-service register on entry
+  to tell a real interrupt from a spurious one; a PIC that answers 0 makes
+  every interrupt a phantom. And where a handler is run to completion inside
+  the delivery, setting the bit *after* delivering sets it after the
+  handler's own EOI: it then never clears, and no timer tick is delivered
+  again.
+- **The Sound Blaster Pro's stereo switch is a mixer bit, and it halves the
+  rate.** The time constant then counts bytes, not frames.
+- **INT 2Fh with nothing installed returns the registers unchanged.** A game
+  polling for a CD-ROM that is not there is answered correctly by doing
+  nothing - which is not the same as an unanswered service, and has to be
+  told apart from one in the log.
+- **A mouse driver's registers are 16 bits.** The game's wrappers pass 16-bit
+  values in 32-bit registers; a model reading whole ECX and EDX read garbage
+  above them.
+- **The timer's rate depends on what is installed.** One game ran the PIT at
+  140 Hz with its sound driver loaded and at its own rate without. Two runs
+  that disagree about the divisor may differ only in whether the card was
+  found.
+
+The native build:
+
+- **Signals are per thread, and a new thread inherits the mask.** The window
+  thread blocks the timer signal so that it never sees it; the game's thread,
+  created afterwards, inherited the block and received no ticks at all.
+- **Ring 3 does not fault on `popfd` or `iretd`, and does not let them change
+  IF.** The interrupt flag has to be a model. The first time a `cli` section
+  runs it is single-stepped, and the instruction that ends it is patched to
+  trap from then on. Stepping every time made a mixer that runs thirty
+  thousand instructions with interrupts off take sixty milliseconds a block.
+- **Never take the patch sites from the static map.** A jump table's first
+  byte decodes as `popfd`; patching it sent the game into the middle of an
+  instruction. Sites are found by running them.
+- **Patch an instruction after it has run, not while stepping to it.**
+  Patched before, the `popfd` being stepped to never executed, the stack was
+  four bytes out, and a `ret` went to address 0x20.
+- **Deliver an interrupt only into the game's context.** A signal can
+  interrupt the fault handler's own tail on the alternate stack; an interrupt
+  delivered there runs the game's handler on that stack, and the next nested
+  fault's frame lands on it.
+- **The audio device's callback is the card's clock.** Producing samples from
+  the timer signal was choppy - the signal reaches a busy thread with gaps of
+  50 to 400 ms. The device asks for samples; the DMA model advances by that
+  many; a finished block raises the IRQ on the game's thread. *Sound came
+  from an interrupt* in the 16-bit traps is the same lesson.
+- **With no audio device, something else must clock the card** - and any
+  stand-in for it - or a headless run measures a game whose sound never
+  advances.
+- **Logging from the game's thread can stop the game.** Enough output from
+  the fault handlers fills a pipe, blocks the thread, and its timer with it.
+  File-by-file logging is opt-in.
+
+The surroundings:
+
+- **Another compiler or `ld` first in `PATH`** builds a 32-bit binary that
+  cannot load the system's 32-bit libraries. The runner's makefile names the
+  system's own.
+- **A Unix socket's path is short** - about a hundred bytes. A long absolute
+  path fails to bind; use a relative one.
+- **zsh does not split `$cmd` into words.** A command line kept in a variable
+  runs as one word.
+- **A run put in the background of a command that then returns is killed
+  with it**, and leaves a log that stops mid-run and reads as a hang. `wait`
+  for it in the same command.
+
 ## The shared toolchain: `dos_emulator`
 
-The Python tooling is **not per-game**. It lives in
-<https://github.com/borancar/dos_emulator> and is maintained across projects.
-Part of the job on any reconstruction is noticing what is generic and pushing
-it upstream, so the next game starts with a working emulator instead of a blank
-file.
+The Python tooling is **not per-game**, and neither is the C runner that hosts
+32-bit games. Both live in <https://github.com/borancar/dos_emulator> and are
+maintained across projects. Part of the job on any reconstruction is noticing
+what is generic and pushing it upstream, so the next game starts with a
+working emulator instead of a blank file.
 
 **What belongs upstream** — anything that does not name a specific game:
 
@@ -1741,8 +2254,17 @@ file.
 - the cycle-cost model, the disassembly and code-mapping helpers, the
   differential-verify scaffolding
 
+- for 32-bit games, the C runner: the LE loader, INT 21h and DPMI as DOS/4GW
+  presented them, the VGA, the PIC, PIT and keyboard, the Sound Blaster,
+  MSCDEX, both CPU backends, the Lua control, and the tools that map an
+  address to a routine
+
 **What stays local** — anything keyed to one game: its memory map, routine
-names, handler tables, sync-point offsets, its bot, its level formats.
+names, handler tables, sync-point offsets, its bot, its level formats. For a
+hosted 32-bit game that is one small C file describing it to the runner - its
+executable, environment, sound card, disc - plus any hook that is its alone (a
+stand-in for one library's sound driver), its Lua scripts with their
+coordinates, and its names file.
 
 **Subclass, don't fork.** Local derivations subclass the upstream classes and
 override what differs. If you find yourself copying an upstream file to change
@@ -1788,6 +2310,17 @@ reproducible. So moving the pin is a deliberate act, and the verification sweep
 gets re-run afterwards; that is also what stops an upstream change from silently
 invalidating a figure someone is about to publish.
 
+**The C runner is consumed as source, at a pinned commit.** A game project's
+runner directory holds its `game.c` and a five-line makefile that includes
+upstream's `runner/runner.mk`; the upstream `runner/README.md` has the
+interface. Point the makefile at a checkout pinned the same way the Python
+dependency is - a submodule, or a sibling checkout whose commit `STATUS.md`
+names. **Do not copy the runner's files into the project and edit them**: that
+is the fork the rule above forbids. The second 32-bit project began as a copy
+of the first one's runner, found three bugs in it, and fixed them in the copy;
+the original still had all three until the runner moved upstream. A missing
+capability is a hook or a service added upstream.
+
 **Reach the emulator through one local module.** Give the game repository a
 small adapter — its game directory, its unpacked executable, its code-segment
 base, and a command line that defaults to this game — and have every tool
@@ -1814,6 +2347,16 @@ serve both without mixing them.
 - **`master` holds only the reconstructed code**, published with
   `git subtree`. Someone who wants to build and play the port clones it and
   gets a small tree with no emulator, no Python, no research notes.
+
+For a hosted 32-bit game the deliverable directory is the runner (`runner/`),
+and it has a complication a transcription does not: it builds against
+upstream's runner sources, which a subtree of that one directory does not
+contain. Nobody has published one this way yet. Until a project settles it,
+the honest choices are a pinned copy of upstream's `runner/` and
+`third_party/lua` kept *unedited* under the project's runner directory, with
+the commit recorded beside it, or a subtree README that says which commit of
+`dos_emulator` to check out next to it. Decide before the first push, since
+the split cannot be changed afterwards.
 
 ```sh
 git push origin develop
