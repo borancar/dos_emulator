@@ -50,6 +50,45 @@ can escape, nothing is reproducible.
 `DOS/BIOS shim → video, input, timing → the window.` New behaviour goes in the
 **top** layer that can carry it.
 
+## The C runner
+
+`runner/` hosts 32-bit DOS/4GW games: the game's own code under Unicorn or on
+the host CPU, with DOS, DPMI and the hardware in C. It is shared the same way
+the Python is, and the rules above hold for it with these particulars:
+
+- **Nothing game-specific** means no game's name, address, path, environment
+  or `PREFIX_` in `runner/`. A game is a `game_t` in *its* repository
+  (`runner/game.h`); what is peculiar to it goes behind a hook there. A change
+  that needs to know about one game is a missing field or hook.
+- **The interface is `game.h` and `runner.mk`.** Projects build against them
+  from a pinned checkout. Add fields and hooks; do not change the meaning of
+  one that exists.
+- **The read-only guarantee is the Python reference's.** The runner is a way
+  to play the game and writes real files by default; `<PREFIX>_READONLY` keeps
+  them in memory, and scripted runs use it.
+- **A service is added when a game asks for it**, and what nothing answers
+  must stay loud: failed, printed once with registers and stack, and listed
+  in the end-of-run report (`unhandled()` in `io.c`). Never let an unanswered
+  request fall through looking like success.
+- **Both builds, both dependents.** A change here is checked by building a
+  dependent project on it, warning-free, and taking it through its scripted
+  runs in the Unicorn build *and* the native one. The two share the IO layer
+  and nothing else; a fix verified in one has not been verified.
+- **The runner and the Python machine answer a service the same way.** A
+  divergence is a bug in one of them; settle which from the caller's code or
+  the hardware, and fix it there.
+- **C conventions**: `stdint` types, a register keeps its width; SDL3 for the
+  window, input and sound, and nothing else; hex for addresses, decimal for
+  quantities; one way out on SIGINT, SIGTERM and SIGHUP.
+- **Comments in `runner/` state the constraint and nothing else**, and
+  anything standing in for a DOS, DPMI, BIOS or hardware service names the
+  interrupt and function, or the port. This is deliberately not the Python
+  side's convention of citing the game in the comment: which game exercised
+  what is recorded in [STATUS.md](STATUS.md), and why a change was made
+  belongs in its commit.
+- **`third_party/` is unmodified upstream source.** Lua's files are the
+  release's, byte for byte; only the `README.md` beside them is ours.
+
 ## The skill is maintained here
 
 `skills/dos-game-reconstruction/SKILL.md` is the **canonical copy** of the
@@ -110,7 +149,10 @@ In particular:
 
 - Python 3, `unicorn` and `pygame-ce`, and nothing else — this has to be easy
   to drop into a project. Managed with `uv`; `uv sync` sets up, `uv run
-  dos-emulator` runs.
+  dos-emulator` runs. (`runner/tools/codemap.py` alone wants `capstone`, and
+  says so.)
+- The runner is C11 built 32-bit with the system's `gcc`, against SDL3,
+  Unicorn for the debuggable build, and libvorbisfile when a game has a CD.
 - `src/` layout, so the package cannot be imported without being installed.
   Anything a dependent project needs is re-exported from `__init__.py`; adding
   to that list is how the public API grows, and it is worth being deliberate

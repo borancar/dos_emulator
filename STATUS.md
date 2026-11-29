@@ -1,12 +1,17 @@
 # Status
 
-What this emulator supports, and which games it has actually run.
+What this emulator supports, and which games it has actually run. The Python
+emulator comes first; the C runner for 32-bit games has its own section,
+*The C runner*, further down.
 
 The distinction that matters: a service is **exercised** when a real program
 used it and the result was checked, and merely **present** when it is
 implemented but nothing has depended on it lately. Present code is a hypothesis.
 
-Updated 2026-08-25.
+Updated 2026-11-29. The Python sections below were last gone through on
+2026-08-25 and say nothing yet of the 386 flat machine (`flat.py`, `le.py`,
+added 2026-09-14); what is known of it is in the two rows it has in the games
+table.
 
 ## Games it has run
 
@@ -19,6 +24,9 @@ Updated 2026-08-25.
 | **PC Lemmings** (DMA Design / Psygnosis, 1991; the 10-level demo build) | PKLITE recovery at a realistic load segment, the BIOS CRTC-base variable at 0040:0063, an interrupt gate that clears TF (the game single-steps itself to decrypt its own code), the INT 1Eh diskette parameter table, INT 13h, and INT 21h AH=1Bh | as of 2026-08-25 it runs: both start-up menus, its copy protection, the title screen, the level briefing, and into the level itself, with lemmings falling and the clock running. Its title screen renders correctly. Its title screen and its **first level render completely** - terrain, entrance,
 lemmings, exit, control panel, minimap and cursor. No routine has been transcribed or checked |
 | **PickEggs** (Ducks' egg selector) | text mode 03h, INT 21h AH=1Ah/3Bh/47h/4Eh/4Fh - a directory browser | its file-operation log and its screen came out byte-identical to the Ducks project's own emulator on 2026-08-25 |
+
+| **Destruction Derby** (Reflections / Psygnosis, 1995) | 32-bit, Watcom under DOS/4GW. The Python `FlatMachine` and `LE` loader; the C runner in both builds: DPMI descriptors, DOS memory, vectors in both modes, simulated real-mode interrupts, extended memory; mode 13h chained and unchained, 320x400; a 140 Hz timer; the keyboard through its own INT 09h; a Sound Blaster Pro driven by the Miles library's 16-bit `SBPRO.DIG` on the 16-bit core | per its own repository's STATUS.md, the Python machine plays the attract race and its logo frame was pixel-identical to the runner's. **The runner as it is here** was checked on 2026-11-29 by building that game on it from outside its repository: see *The C runner* |
+| **Worms** (Team17, 1995) | 32-bit, Watcom under DOS/4GW. `FlatMachine`; the C runner in both builds: the INT 33h mouse as the main input, an SB16 driven by the game's own mixer (8-bit auto-init stereo, the DMA channel repointed every block), MSCDEX and CD audio, Mode X page flipping, find-first, EXEC refused | per its own repository's STATUS.md, the Python machine reaches a match. **The runner as it is here**: see *The C runner* |
 
 Popcorn is the reason most of this exists, and it is why the CGA and PC-speaker
 paths are the best-tested part; Ducks is where the VGA and the sound card came
@@ -249,6 +257,108 @@ commands into the running machine - keys, a capture, status, and a debugger:
 breakpoints, `step`, `until`, `finish`, `regs`, `read`, `write`, `disasm`, a
 stack walk. Came from Ducks, where a driver that asks which screen the guest is
 on before pressing replaced the wall-clock scripts that missed.
+
+## The C runner
+
+`runner/`, for 32-bit DOS/4GW games: `runner/README.md` says what it is and
+lists every function it answers. It was extracted on 2026-11-29 from the
+runners of the Destruction Derby and Worms projects, which had diverged, and
+merged: the newer one's fixes, the older one's 16-bit core and its hooks for
+a game's own sound-driver stand-in.
+
+### How it was checked
+
+By building each game on it from a scratch directory outside the game's
+repository - a `game.c` and a makefile, on a copy of the game's files - with
+no warnings, and running these, all with Lua-scripted input. "Both builds"
+is the Unicorn one and the native one.
+
+| | Worms | Destruction Derby |
+| --- | --- | --- |
+| headless, both builds | main menu, team select, landscape preview and into a live match, at 46-48 s, with its own `match.lua`; looked at | three intro screens, the attract race and the main menu by 62 s; looked at |
+| SDL with dummy video and audio drivers, both builds | the same, the audio callback clocking the card; 2.6-2.8 million CD audio frames decoded, all but 0.1 % not silent | the same; 1,257 blocks through the stand-in natively, 1,419 from the real driver under Unicorn, 87 of those unacknowledged within 4 ms |
+| the game's own exit | *Exit to DOS* with its `exit.lua`, exit code 2, both builds, `WORMS.CFG` unchanged | not scripted |
+| against earlier captures | none available from outside its repository | the Psygnosis logo (320x400) from all four runs is pixel-identical to the capture in the game's repository; the native build's menu is pixel-identical to its reference menu capture |
+| between the two builds | one match frame, same landscape: 649 of 64,000 pixels differ - the turn timer, a banner mid-scroll | logo identical; menu identical in one run of three, the Unicorn build still animating at 62 s in the others |
+| unanswered services | four, all the EXEC it is refused | none |
+| the 16-bit core | not used: the game calls no real-mode code | the real `SBPRO.DIG` detects the card, passes its IRQ test and streams (1,405 blocks, 1,410 real-mode calls in 66 s) |
+| a stand-in checked against the real driver | - | per call, through the `rm_int` hook: five calls, four identical, one (`AX=0304h`) differing in the DMA words and the test transfer's bytes - the same result, byte for byte, as that project's own runner gives |
+
+Also exercised, on Worms: the Lua shell in both builds (values, a multi-line
+statement, a bad address as a Lua error, `quit(7)` as the exit status), a key
+sent from Lua arriving at the game's INT 09h handler (and Destruction Derby's
+intros skipped by keys sent the same way), `_STRICT` stopping at
+the first unanswered service, `_BREAK` and `_SITES` with `tools/trapmap.py`
+turning them into routines and a backtrace, and `tools/codemap.py`
+reproducing that project's code-map figures. `_READONLY` was run on the exit
+path, where the game writes nothing; the overlay itself was checked with a
+unit program driving INT 21h open, create, create-new, write, read and
+delete, whose answers are the same with and without it and which leaves the
+host's files alone with it.
+
+### Not checked
+
+- **A real window, display, keyboard, mouse or audio device**, and nobody
+  has heard the sound. Neither source project had either.
+- **Anything beyond those scripts**: no whole match of Worms, no race driven
+  in Destruction Derby, no save, no options screen. A service only a later
+  screen asks for is unanswered.
+- **Agreement with the Python machine.** The comparisons above are between the
+  runner's builds and with the source projects' own earlier captures. The
+  runner has not been set beside `FlatMachine` since it moved here.
+- **The dependents themselves.** Neither game repository builds against this
+  yet; both still carry their own copy.
+- `_WATCH`, `_DUMP`, `_TRACE`, `_IFTRACE`, `_CRTC` and `_VERBOSE` were carried
+  over and built, and not run here. The fault reports of both builds were not
+  provoked.
+- **`MOVS` into a trapped VGA window** in the native build is new and no game
+  has executed it. `STOS` and `MOV` have.
+- **`_WAV` when a stand-in is the sound source** writes what was pulled; that
+  the file is right was not looked at.
+
+### Present, not exercised
+
+The end-of-run census of those runs is the list of what was exercised:
+
+- **INT 21h**: 0Bh 1Ah 25h 2Ah 2Ch 30h 35h 3Dh 3Eh 3Fh 40h (console) 42h
+  44h 4Bh (refused) 4Ch 4Eh FF00h
+- **INT 31h**: 0006h 0100h 0101h 0200h 0201h 0300h 0501h 0502h 0600h
+- **INT 2Fh** through 0300h: MSCDEX with a disc, 712 calls of which 711 were
+  1510h device requests; AH=15h with nothing installed, without
+- the DSP, of which the runner keeps no census: an SB16's auto-init stereo
+  transfer at a 41h rate (Worms), and a Pro driver's single-cycle test
+  transfer and auto-init stereo playback at a 40h time constant (Destruction
+  Derby)
+
+Every other function `runner/README.md` lists was carried from the source
+projects - where some were seen under the Python machine or in screens these
+runs do not reach - and had no caller here: among them INT 21h file creation,
+deletion and memory by selector (3Ch, 41h, 48h-4Ah, 5Bh), every descriptor
+function of INT 31h but 0006h, the protected-mode vector calls 0204h/0205h
+(the games set vectors through INT 21h 25h), 0301h-0304h, 0500h, 0503h, and
+MSCDEX seek and resume.
+
+### Known gaps
+
+- **Mode 13h only.** No text mode is composed, no 16-colour planar mode, no
+  VESA. A mode set to anything else is reported.
+- **A device that claims a port accepts every register of it.** The attribute
+  controller, most of the CRTC and the mixer are written and ignored without
+  a word; only unclaimed ports are reported.
+- **Sound is 8-bit DMA output.** No 16-bit samples, no ADPCM, no OPL, no MIDI,
+  no direct-DAC playback.
+- **No BIOS tick.** The default INT 08h handler sends the EOI and does not
+  count 0040:006C.
+- **Real-mode callbacks (DPMI 0303h) are allocated and cannot be called.**
+- **The native build has no 16-bit core**, so a game's real-mode driver needs
+  a stand-in there, written in the game project.
+- **The native build's timer signal arrives late at times** - gaps over 50 ms
+  in every run here - and ticks are not caught up.
+- **No joystick, no network, no serial, no EXEC.**
+- **INT 16h never has a key.** A game that reads the keyboard through the
+  BIOS rather than INT 09h gets nothing.
+- **Published as a subtree, a game's runner directory does not build alone**:
+  it needs this directory. No project has settled how to ship that.
 
 ## Known gaps
 
