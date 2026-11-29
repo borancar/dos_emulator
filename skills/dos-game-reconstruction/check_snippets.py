@@ -1,12 +1,8 @@
-"""Check that every ```python block in SKILL.md still parses, and that the
-PNG writer it publishes actually writes a PNG.
+"""Check that every ```python block in the skill's Markdown files parses, and
+that the PNG writer it publishes writes a PNG.
 
-A skill that hands someone twenty lines of code and is wrong about them is
-worse than one that describes the idea and lets them write it. This is here
-because the commit that added the encoder claimed it had been checked, and
-the check that was supposed to prove it had silently errored - the regex did
-not match, the exception was swallowed by a shell that kept going, and the
-claim went out anyway.
+Reads SKILL.md, docs/*.md and templates/*.md. Finding no block at all is a
+failure, not a pass.
 
   uv run python skills/dos-game-reconstruction/check_snippets.py
 """
@@ -22,24 +18,30 @@ HERE = pathlib.Path(__file__).parent
 
 
 def main():
-    doc = (HERE / "SKILL.md").read_text()
-    blocks = re.findall(r"```python\n(.*?)```", doc, re.S)
+    files = [HERE / "SKILL.md", *sorted(HERE.glob("docs/*.md")),
+             *sorted(HERE.glob("templates/*.md"))]
+    blocks = []
+    for path in files:
+        found = re.findall(r"```python\n(.*?)```", path.read_text(), re.S)
+        blocks += [(path.relative_to(HERE), i + 1, raw)
+                   for i, raw in enumerate(found)]
     if not blocks:
         print("  no python blocks found - the pattern went stale, which is a"
               " failure, not a pass")
         return 2
 
-    for i, raw in enumerate(blocks):
+    for name, i, raw in blocks:
         code = textwrap.dedent(raw)
         try:
             ast.parse(code)
         except SyntaxError as e:
-            print(f"  block {i + 1} does not parse: {e}")
+            print(f"  {name} block {i} does not parse: {e}")
             return 1
-        print(f"  block {i + 1}: parses ({len(code.splitlines())} lines)")
+        print(f"  {name} block {i}: parses ({len(code.splitlines())} lines)")
 
     # The PNG writer is published as something to copy, so run it.
-    png = next((textwrap.dedent(b) for b in blocks if "write_png" in b), None)
+    png = next((textwrap.dedent(b) for _, _, b in blocks if "write_png" in b),
+               None)
     if png is None:
         print("  the write_png block is gone - if that is deliberate, drop"
               " this check with it")

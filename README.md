@@ -17,8 +17,10 @@ This emulator is one part of a way of working, and the rest of it is written
 down beside it: **[`skills/dos-game-reconstruction`](skills/dos-game-reconstruction/SKILL.md)**.
 
 It is a [Claude Code skill](https://docs.claude.com/en/docs/claude-code/skills),
-and it is also just a document — worth reading whether or not you use Claude. It
-covers the whole arc: finding what a modding community already documented,
+and it is also just a document — worth reading whether or not you use Claude:
+`SKILL.md` is the instructions, and the reasoning and worked examples behind
+each step are the files under
+[`docs/`](skills/dos-game-reconstruction/docs/). It covers the whole arc: finding what a modding community already documented,
 recovering a packed executable and proving the recovery, identifying which
 compiler built the original (and what that means for whether a *byte-exact*
 reconstruction is possible), mapping code that a linear disassembler cannot

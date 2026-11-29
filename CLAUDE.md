@@ -91,9 +91,11 @@ the Python is, and the rules above hold for it with these particulars:
 
 ## The skill is maintained here
 
-`skills/dos-game-reconstruction/SKILL.md` is the **canonical copy** of the
-method this emulator serves. A checkout linked into `~/.claude/skills/` is a
-symlink to it, not a fork — edit it here, and the linked copy follows.
+`skills/dos-game-reconstruction/` is the **canonical copy** of the
+method this emulator serves: `SKILL.md` holds the instructions, `docs/` beside
+it the findings and worked examples behind them. A checkout linked into
+`~/.claude/skills/` is a symlink to it, not a fork — edit it here, and the
+linked copy follows.
 
 It belongs in this repository rather than in one game's, because it is about
 *all* of them, and because the emulator and the method move together: a new
@@ -103,12 +105,17 @@ tool to carry it out is a wish.
 So **update the skill in the same change that makes it stale**:
 
 - a new way to reach a state, drive input, or measure something goes in
-  *Reaching the state* or *Timing* as soon as the tool for it lands here
-- a trap that cost real time goes in *Traps that cost real time*, in the shape
-  that would have saved it — what looked true, and what it actually was
+  `docs/verifying.md` (*Reaching the state*, *Timing*), or
+  `docs/hosting-32bit.md` for the runner, as soon as the tool for it lands here
+- a trap that cost real time goes in `docs/traps.md`, or `docs/traps-32bit.md`
+  for a hosted game, in the shape that would have saved it — what looked true,
+  and what it actually was
 - when the emulator gains a capability that changes what a project should do
-  (a timer interrupt, planar VGA, an unpacker), say so in the phase it belongs
-  to, not only in STATUS.md
+  (a timer interrupt, planar VGA, an unpacker), say so in the step of
+  `SKILL.md` it belongs to and the `docs/` file behind it, not only in
+  STATUS.md
+- `SKILL.md` stays instructions only; findings and backstory go under `docs/`,
+  and each change adds one line to the skill's `CHANGELOG.md`
 - keep the worked examples concrete. "Bias the RNG so a rare capsule always
   drops" teaches; "consider adjusting randomness" does not
 
