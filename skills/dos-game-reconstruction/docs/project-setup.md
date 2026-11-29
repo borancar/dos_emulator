@@ -35,16 +35,20 @@ Split the writing in two, or one crowds out the other:
 
 - **`docs/`** — what the program *is*: addresses, data formats, structures,
   cell values, file layouts. Reference material, argued back to bytes.
-- **`CLAUDE.md`** — how to *work on* it: the tools, the conventions, and the
-  traps that change what you do. Long-term instructions and notes, not facts
-  about the game.
+- **`docs/conventions.md`, `docs/tools.md`** — how to *work on* it: the
+  conventions, the tools, and the traps that change what you do. Start them
+  from `templates/` in the skill's directory.
+- **`CLAUDE.md`** — the standing rules and where to look. Create it once from
+  `templates/CLAUDE.md` if the project has none. It belongs to the user after
+  that: **do not edit it unless asked.** It is loaded into every session, so
+  what is appended to it as the work goes costs context for good and goes stale
+  where nobody reviews it.
 - **`STATUS.md`** — where the port has got to, what is **proven**, and what is
   next. See *STATUS.md, and keeping it honest* below; this one is not
   optional.
 
-**Record the conventions in `CLAUDE.md` early, before they are needed.**
-`templates/CLAUDE.md` in the skill's directory is the starting text. At
-minimum:
+**Record the conventions in `docs/conventions.md` early, before they are
+needed**, and have `CLAUDE.md` say to read it. At minimum:
 
 - **`stdint` types only**, with the reason — the rule alone reads as fussiness
   and gets dropped; the reason is what makes it stick.
@@ -96,7 +100,23 @@ makes it possible to pick the work up cold, and it is the only place that
 distinguishes *written* from *proven*. Create it at the start, not when the
 project is big enough to need it.
 
-Three sections earn their place:
+Start it from `templates/STATUS.md` in the skill's directory.
+
+**The first thing in it is the table**, so that where the port stands is read
+before any prose:
+
+| | Functions | Bytes | Share of functions | Share of bytes |
+|---|---:|---:|---:|---:|
+| Game functions in total (runtime libraries excluded) | **n** | bytes | 100.0% | 100.0% |
+| each state a function can be in: matched, bytes agree but unchecked, reconstructed and not matched, not reconstructed | | | | |
+
+For a 16-bit transcription that is not byte-matched, the states are verified,
+transcribed and not verified, and not transcribed. Put under the table what the
+rows do not show. A script writes the block and replaces only what lies between
+its heading and an end marker: the text after the table need not be under a
+heading of its own, and "up to the next heading" deletes it on the second run.
+
+Below the table, three sections earn their place:
 
 - **Done** — each claim stated as what was *checked*, not what was written.
   "Every reachable routine is transcribed" and "the transcription is checked

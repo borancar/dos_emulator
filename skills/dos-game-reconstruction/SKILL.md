@@ -58,13 +58,21 @@ Both kinds. Create at the start, without being asked. Read `docs/project-setup.m
   laid out to mirror the listing. A directory published as a `git subtree`
   carries its own copy. Never replace a `.clang-format` the project has: ask.
   Reformat existing files only when asked, as a commit of its own.
-- **`CLAUDE.md`** from `templates/CLAUDE.md` (fill `<...>`, delete the block
-  for the other kind). It holds how to work: tools, conventions, traps. Write
-  each convention in as it is adopted, with its reason.
-- **`STATUS.md`**: Done (what was checked, not what was written), Open (the
-  coverage table as last measured), Next and Deferred. Have the sweep write the
-  numbers. Date it, update it in the change that makes it untrue, record
-  retractions. Name the variant ported and the non-goals.
+- **`CLAUDE.md`** from `templates/CLAUDE.md` (fill `<...>`), only if the
+  project has none. **Then leave it alone**:
+  do not edit it to report progress, findings, tools, conventions or traps.
+  Change it only when the user asks.
+- **Report in the repository's own files**: status in `STATUS.md`, everything
+  learned in `docs/`. A convention goes in `docs/conventions.md` with its
+  reason as it is adopted; a tool in `docs/tools.md`. Start both from
+  `templates/`, and in `conventions.md` delete the block for the other kind.
+- **`STATUS.md`** from `templates/STATUS.md`. **It opens with the table**,
+  directly under the title: functions and bytes, with shares, in total and in
+  each state. A script in `tools/` writes it (`--write`, between its heading
+  and its end marker); never type the numbers, and run it in every change that
+  moves them. Below it: Done (what was checked, not what was written), Open,
+  Next and Deferred. Date it, record retractions, name the variant ported and
+  the non-goals.
 - **`docs/`**: what the program is (addresses, formats, structures), argued
   back to bytes. Mark each claim confirmed or inherited.
 - **Licence**: GPL-2.0-or-later unless the project states another (then ask).
@@ -273,7 +281,7 @@ On a symptom, read the header of `docs/traps-32bit.md` and go to its section.
 | when | file |
 |---|---|
 | Deciding 16-bit or 32-bit; an odd header or extender | `docs/which-kind.md` |
-| Creating the project: formatting, `CLAUDE.md`/`docs/`/`STATUS.md`, `develop` and the `master` subtree, the subtree README | `docs/project-setup.md` |
+| Creating the project: formatting, what goes in `CLAUDE.md`, `docs/` and `STATUS.md`, `develop` and the `master` subtree, the subtree README | `docs/project-setup.md` |
 | Licence, the game's assets, a screenshot, redistribution | `docs/licensing.md` |
 | Steps 1 to 4: prior knowledge and leaked source, choosing and unpacking the binary, identifying the compiler, the code map | `docs/recon.md` |
 | Step 5; adding to or depending on `dos_emulator`; what is upstream and what is local | `docs/toolchain.md` |
@@ -295,7 +303,7 @@ On a symptom, read the header of `docs/traps-32bit.md` and go to its section.
 | C runner interface and switches | `src/runner/README.md`, `src/runner/game.h`, `src/runner/runner.mk` |
 | Runner tools | `src/runner/tools/` (`codemap.py`, `trapmap.py`, `compare_frames.py`, `leimage.py`, `luash.py`) |
 | C formatting configs | `clang-format`, `clang-format-off` (beside this file) |
-| Project `CLAUDE.md` starting text | `templates/CLAUDE.md` |
+| Starting text: `CLAUDE.md`, `STATUS.md`, `docs/conventions.md`, `docs/tools.md` | `templates/` |
 | Snippet check for this skill | `uv run python skills/dos-game-reconstruction/check_snippets.py` |
 | Changes to this skill | `CHANGELOG.md` |
 | How to contribute | `CONTRIBUTING.md` |

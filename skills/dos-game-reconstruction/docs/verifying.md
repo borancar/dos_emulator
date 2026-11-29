@@ -106,7 +106,7 @@ of original per line of C is the smell. Two cautions:
   coverage tool against the commit where the bug was live; if it does not
   flag it there, it does not work.
 
-**Write this into the project's `CLAUDE.md`**, with its own tool named, the
+**Write this into the project's `docs/conventions.md`**, with its own tool named, the
 way the other conventions go in. It is the one that decays invisibly: each
 omission is a routine someone meant to come back to, and nothing in the build
 ever mentions it again.

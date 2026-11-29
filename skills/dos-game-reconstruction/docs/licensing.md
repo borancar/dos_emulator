@@ -15,8 +15,8 @@ Set it up with the project:
 - **A licence section in the README** that says "version 2 or (at your option)
   any later version" in those words, with the SPDX identifier
   `GPL-2.0-or-later`. The `LICENSE` text alone does not say "or later".
-- **Your own tools carry that SPDX line.** The same section of `CLAUDE.md`
-  records the choice.
+- **Your own tools carry that SPDX line.** `docs/conventions.md` records the
+  choice.
 
 The README also says what the licence does not cover:
 

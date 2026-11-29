@@ -118,4 +118,4 @@ move it promptly rather than letting a pile of generic code accumulate in one
 game's repository, which is how the next project ends up copying files.
 
 Keep upstream's own README current as tools are added: what each one is for and
-why it exists, in the same style as the per-game `CLAUDE.md` tool table.
+why it exists, in the same style as a game's `docs/tools.md`.

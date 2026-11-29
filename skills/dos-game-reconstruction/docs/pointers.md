@@ -193,7 +193,7 @@ no lives.
 - Say in the commit which routines were verified and over how many calls, and
   say plainly when something rests on reading rather than on execution.
 
-**Write all of this into the project's `CLAUDE.md`** as the conventions go in —
+**Write all of this into the project's `docs/conventions.md`** as the conventions go in —
 the two passes, the two directions of naming, the breakpoint rule, and the
 record-is-a-struct rule. They are the ones that decay first, because each
 looks like tidiness until the day a wrong field type or an unmeasured guess

@@ -17,3 +17,5 @@ One line per change to the skill, oldest first. Traps go in `docs/traps.md` or
 - 2026-09-18: break on a field before naming it; pointers converted in two passes.
 - 2026-11-29: the 32-bit procedure separated (hosting, the C runner, its traps); formatting configs; `hybrid/`; GPL-2.0-or-later and the game's assets.
 - 2026-11-29: `SKILL.md` trimmed to instructions (2522 lines to 301); every section moved under `docs/`, each read when its step is reached; `docs/traps.md` and `docs/traps-32bit.md` headed by a read-this-first index; `templates/CLAUDE.md`, `CHANGELOG.md` and `CONTRIBUTING.md` added; `check_snippets.py` reads `docs/` too.
+- 2026-11-29: `CLAUDE.md` is created once and not edited after; status goes in `STATUS.md`, findings, conventions (`docs/conventions.md`) and tools (`docs/tools.md`) in `docs/`.
+- 2026-11-29: `STATUS.md` opens with a script-written table of functions and bytes by state; `templates/STATUS.md` added.

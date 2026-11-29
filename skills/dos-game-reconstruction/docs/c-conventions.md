@@ -29,7 +29,7 @@ the type would have done never happens — so the mistake survives every test
 and only shows up on the one input that overflows. Write the width from what
 the register is, not from what the values reach.
 
-Write both rules into the project's `CLAUDE.md` at the start — see
+Write both rules into the project's `docs/conventions.md` at the start — see
 `project-setup.md`, *What goes where*. It is the convention most likely to be
 quietly dropped once the original context is gone.
 
