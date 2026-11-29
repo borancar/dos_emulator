@@ -67,6 +67,33 @@ through a simulated interrupt) is 16-bit code inside a 32-bit game. That is
 not a reason to treat the game as 16-bit. It is a piece of IO, and the 32-bit
 section says what to do with it.
 
+## Set up formatting when the project is created
+
+**Both kinds. Do this without being asked, before the first C file is
+written,** and add it to an existing reconstruction that lacks it. The user
+edits these files by hand, and an editor that formats on save applies
+`clang-format`'s own defaults to any tree that has no `.clang-format`: braces
+moved, `{ 1, 2 }` closed up, includes sorted.
+
+The two files are beside this one:
+
+| copy | to | what it does |
+| --- | --- | --- |
+| `clang-format` | `.clang-format` at the repository's root | the house style for C that is ours |
+| `clang-format-off` | `.clang-format` in `third_party/` | leaves vendored sources unmodified |
+
+- **A directory of transcribed code gets `clang-format-off` too.** Where the
+  layout mirrors the listing - routines laid out to be read beside the
+  disassembly, tables shaped like the bytes, hand-aligned field comments - a
+  reformat loses information and buries the real change in the diff. Put the
+  file in that directory when it is created.
+- **A directory published as a `git subtree` carries its own copy** of the file
+  that applies to it: the root's is not in the subtree.
+- **Never replace a `.clang-format` the project already has.** It is a decision
+  somebody made; ask.
+- **Adding the config is not a reason to reformat.** Run `clang-format` over
+  existing files only when asked, as a commit of its own.
+
 ## The standing goal: transcribe everything discoverable, then ask
 
 *This is the goal for a 16-bit real-mode game, and for any stage of any
@@ -1716,8 +1743,9 @@ minimum:
 - the port's `.c` files mirror the **original's translation units**, functions
   in address order; any boundary you added for porting says so in its header
 - where a name or a type is a guess, say so
-- **no licence header on reconstructed code** — a provenance header naming the
-  binary instead; your own tooling is a different matter
+- **GPL-2.0-or-later**, stated in the README. Reconstructed files carry a
+  provenance header naming the binary and no licence line; your own tools carry
+  the SPDX line
 - the port is structured C that reads as a game, checked against the emulator
   rather than assumed
 
@@ -1729,32 +1757,97 @@ Deliberate non-goals belong in the port as **no-ops with a comment saying why**,
 not as gaps waiting to be filled — and out of the verifier's dispatch, since
 comparing a no-op against the original reports a decision as a difference.
 
-## Licensing: do not stamp a licence on reconstructed code
+## Licensing: GPL-2.0-or-later by default, and say what it does not cover
 
-**Reconstructed routines are derived from someone else's binary, and you cannot
-licence what you do not own.** An `SPDX-License-Identifier` line is a claim of
-authorship and terms. Putting `GPL-2.0-only` — or MIT, or anything else — at
-the top of a file transcribed out of a proprietary executable asserts something
-that is not yours to assert, and it does so in a machine-readable form that
-downstream tools will believe.
+**License a reconstruction project GPL-2.0-or-later, tools and reconstructed
+code alike, without being asked.** A project that already states another
+licence keeps it: changing one is its authors' decision, so ask.
 
-The split to keep:
+Set it up with the project:
 
-- **Your tooling is yours.** The emulator, the probes, the verifiers, the build
-  system — you wrote them, so licence them however you like, per file or with a
-  repository `LICENSE`.
-- **Reconstructed sources carry a provenance header instead of a licence.**
-  Name the binary they came from, its authors and year if known, and what the
-  file corresponds to in it — the segment, the address range. That header is
-  the useful thing anyway: it says what the file *is*.
+- **`LICENSE`** at the repository's root, the GPL version 2 text
+  (`dos_emulator`'s is a copy of it).
+- **A licence section in the README** that says "version 2 or (at your option)
+  any later version" in those words, with the SPDX identifier
+  `GPL-2.0-or-later`. The `LICENSE` text alone does not say "or later".
+- **Your own tools carry that SPDX line.** The same section of `CLAUDE.md`
+  records the choice.
+
+The README also says what the licence does not cover:
+
+- **The original game.** It belongs to its authors or whoever holds their
+  rights, and the project's licence grants no rights to it. Reconstructed code
+  is derived from their binary: the licence can only cover what the project has
+  the right to license. Say so, and do not present the licence as settling it.
 - **The original's licence is usually unknown**, and "abandonware" is not a
-  licence. Say so plainly in the README rather than picking one by default.
+  licence. Say so plainly rather than picking one for it.
+- **`third_party/` keeps its own terms.** Read what each copy states. A
+  `GPL-2.0-only` component built into a program leaves that build
+  distributable under version 2 only: say that too.
 
-This is not lawyering, it is the same discipline as the rest of the method:
-**do not assert what you have not established.** A licence header you cannot
-support is exactly the kind of confident wrong claim the rest of this document
-is about avoiding, and it is worse than a wrong function name because it
-survives being copied into other projects.
+**Reconstructed sources carry a provenance header, not a licence line.** Name
+the binary they came from, its authors and year if known, and what the file
+corresponds to in it - the segment, the address range. That header says what
+the file *is*; the licence is stated once, in the README. An SPDX line at the
+top of a transcribed file travels with a copy of it and leaves the paragraph
+above behind.
+
+**Copied code keeps the licence it came with.** Check what the source states
+before writing a header on the copy: a project's `LICENSE` file is the same
+text for "only" and "or later", so look at its README and file headers.
+
+### Proprietary art and assets stay out, and cannot be GPL
+
+**The game's content is not yours, and the project's licence cannot make it
+yours. Nothing of it can be released under the GPL.** Putting it in a GPL
+repository does not relicense it; it publishes someone else's work beside a
+file that tells readers they may copy it. **Keep it out of the repository by
+default, and warn the user before anything of it goes in.**
+
+It is more than the game's directory. Look for it in every form:
+
+- **the files themselves** - executables, data and archive files, disc images,
+  CD tracks, the installer, manuals and box art
+- **anything extracted or converted** - sprites as PNG, music and effects as
+  WAV or MIDI, films, fonts, levels, scripts and text. A new format is the same
+  work
+- **pictures and recordings of it** - screenshots, contact sheets, frame
+  captures, video, audio captures. Your port drew the frame; what is in it is
+  still the game's art
+- **test data** - golden frames, memory and video snapshots, DAC dumps, save
+  states, replays, which hold the program or its art in memory
+- **data pasted into source** - palettes, font bitmaps, sprite and tile arrays,
+  maps, tables of text, byte arrays lifted from the executable. **This is the
+  one that slips through:** it is in a `.c` file, it looks like code, and it
+  gets committed as reconstruction. A string needed to name or test something
+  is a quotation; a table of content is the content
+- **replacements traced from the originals** - redrawn or upscaled art, and
+  re-recorded or transcribed music. Do not assume they are free of the
+  original's rights
+
+How to work instead:
+
+- **Read it at run time from the player's own copy.** A routine that needs a
+  table reads it from the loaded executable or data file, at its address.
+- **Commit the extractor, not what it extracts.** It writes to a directory
+  `.gitignore` already names. Set the ignores up before the first extraction.
+- **Check what is about to be committed**, every time: `git status` and the
+  staged list, looking for images, audio, binaries, archives, dumps and large
+  literal arrays. A `!*.png` negation or `git add -f` is a decision to explain,
+  not a way past the ignore rule. Do the same before a first push and before a
+  `git subtree` is published, over **history** as well as the tree: deleting a
+  file in a later commit leaves it in every clone.
+- **Publishing is wider than committing.** An artifact page, a paste, an issue
+  attachment or a release binary with assets inside distributes them too.
+
+**When something of the game's would go in - because the user asks, or a README
+or a test seems to want it - stop and say so first:** what it is, that it is
+proprietary, and that the GPL cannot cover it. The decision is the user's. If
+they include it, keep it in a directory of its own, and have the README and a
+notice beside the files say that it is **not** under the project's licence,
+whose it is, and on what basis it is there. Do not call that basis permission
+or fair use unless you have established it. If you find such content already
+committed, report it and ask: do not rewrite history on your own.
 
 ## STATUS.md, and keeping it honest
 
@@ -1842,6 +1935,11 @@ peculiar - and builds two binaries from it (`src/runner/README.md` there has the
 interface and the build). Starting in Python and porting each service to C
 afterwards is how the first two projects were done, and it meant every
 service was written twice before the game ran at speed once.
+
+**Call the game project's directory for it `hybrid/`**, because what it builds
+is a hybrid: the original's code on this program's machine. It holds `game.c`,
+the makefile and a README. `runner` is the name of the shared code in
+`dos_emulator`.
 
 What the C runner is, exactly, so that nothing is asked of it that it does not
 do:
@@ -2311,7 +2409,7 @@ gets re-run afterwards; that is also what stops an upstream change from silently
 invalidating a figure someone is about to publish.
 
 **The C runner is consumed as source, at a pinned commit.** A game project's
-runner directory holds its `game.c` and a five-line makefile that includes
+`hybrid/` directory holds its `game.c` and a five-line makefile that includes
 upstream's `src/runner/runner.mk`; the upstream `src/runner/README.md` has the
 interface. Point the makefile at a checkout pinned the same way the Python
 dependency is - a submodule, or a sibling checkout whose commit `STATUS.md`
@@ -2348,12 +2446,12 @@ serve both without mixing them.
   `git subtree`. Someone who wants to build and play the port clones it and
   gets a small tree with no emulator, no Python, no research notes.
 
-For a hosted 32-bit game the deliverable directory is the runner (`runner/`),
+For a hosted 32-bit game the deliverable directory is `hybrid/`,
 and it has a complication a transcription does not: it builds against
 upstream's runner sources, which a subtree of that one directory does not
 contain. Nobody has published one this way yet. Until a project settles it,
 the honest choices are a pinned copy of upstream's `src/runner/` and
-`third_party/lua` kept *unedited* under the project's runner directory, with
+`third_party/lua` kept *unedited* under the project's `hybrid/`, with
 the commit recorded beside it, or a subtree README that says which commit of
 `dos_emulator` to check out next to it. Decide before the first push, since
 the split cannot be changed afterwards.
@@ -2405,10 +2503,13 @@ someone who has *only* that tree, so it must stand alone:
   screen not transcribed, any flag removed. A reader of the subtree has no
   `CLAUDE.md` to discover these in, so anything not written here is invisible.
 - the licence position for both works, which are not the same work: the game's,
-  and the reconstruction's
+  and the reconstruction's (GPL-2.0-or-later by default). The subtree carries
+  its own `LICENSE`: the root's is not in it
 
-Screenshots belong in this README, near the top. They are the port's own
-output, so a repository-wide `*.png` ignore needs a negation for them.
+**A screenshot would help this README, and it shows the game's art.** Do not add
+one unasked: warn the user first, as "Proprietary art and assets stay out"
+says. If they want it, it goes in a directory whose notice says it is not under
+the GPL, with a `.gitignore` negation for those files only.
 
 ## Redistribution
 

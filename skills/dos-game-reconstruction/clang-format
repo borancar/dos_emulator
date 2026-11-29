@@ -1,0 +1,32 @@
+# C style: 4 spaces, a function's brace on its own line and every other brace
+# attached, `char *p`, case labels level with their switch.
+BasedOnStyle: LLVM
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+BreakBeforeBraces: Linux
+IndentCaseLabels: false
+PointerAlignment: Right
+SpaceAfterCStyleCast: false
+Cpp11BracedListStyle: false          # { 0, 1 }
+
+# No column limit: the author's line breaks stay. Aim for 110.
+ColumnLimit: 0
+MaxEmptyLinesToKeep: 2
+
+# What is written on one line may stay there.
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortLoopsOnASingleLine: true
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortRecordOnASingleLine: Always
+
+AlignAfterOpenBracket: Align
+AlignOperands: DontAlign
+AlignConsecutiveMacros: Consecutive
+AlignTrailingComments:
+  Kind: Leave                        # comment columns are set by hand
+AlignEscapedNewlines: DontAlign
+ReflowComments: Never
+# Include order can matter.
+SortIncludes: Never
