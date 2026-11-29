@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * The 8259 interrupt controller (ports 20h/21h), the 8253 timer (40h-43h),
  * the keyboard controller (60h/61h) and the INT 33h driver's mouse state.

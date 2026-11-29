@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * The guest's world, as the runner sees it: a DOS/4GW program's memory, its
  * selectors and its registers at a trap.

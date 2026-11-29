@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """A client for the runner's Lua shell, with line editing and history.
 
     MYGAME_LUA=out/lua.sock ./mygamen           # the runner, serving the shell

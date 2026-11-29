@@ -37,7 +37,7 @@ Two builds share the IO layer:
 The game project keeps one C file describing the game, and a makefile:
 
 ```make
-# mygame/runner/Makefile
+# mygame/hybrid/Makefile
 NAME       := mygame
 GAME_SRC   := game.c
 DOS_RUNNER := ../dos_emulator/src/runner # a pinned checkout
@@ -46,7 +46,7 @@ include $(DOS_RUNNER)/runner.mk
 ```
 
 ```c
-/* mygame/runner/game.c */
+/* mygame/hybrid/game.c */
 #include "game.h"
 
 static const char *const environment[] = {
@@ -275,7 +275,7 @@ Only what a game has asked for. Everything else is reported as unanswered.
 
 ## Licences
 
-GPL-2.0-only, as the rest of this repository. Lua (`../../third_party/lua`) is
+GPL-2.0-or-later, as the rest of this repository. Lua (`../../third_party/lua`) is
 MIT and unmodified; its notice is at the end of `lua.h`.
 
 Nothing of any game is here. A game's executable and data are read from the

@@ -158,4 +158,4 @@ In particular:
   to that list is how the public API grows, and it is worth being deliberate
   about, since removing from it later breaks somebody.
 - Comments explain **why**, and cite the program that motivated the behaviour.
-- GPL-2.0-only. New files carry the SPDX header the existing ones do.
+- GPL-2.0-or-later. New files carry the SPDX header the existing ones do.

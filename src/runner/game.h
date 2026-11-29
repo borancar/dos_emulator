@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * What a game project supplies. The runner defines `main`; the project
  * defines `game` and links against the runner's objects (runner.mk).

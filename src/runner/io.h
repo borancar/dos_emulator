@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* The IO layer's entry points, called by whichever backend runs the CPU. */
 #ifndef IO_H
 #define IO_H

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* The CD-ROM drive: MSCDEX behind INT 2Fh, and the audio tracks. */
 #ifndef CD_H
 #define CD_H

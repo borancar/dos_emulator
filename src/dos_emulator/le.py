@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Load a DOS/4GW LE executable into a flat image, fixups applied.
 
 The LE ("linear executable") is what Watcom's linker emits for a DOS/4GW

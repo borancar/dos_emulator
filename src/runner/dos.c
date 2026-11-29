@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * DOS, as DOS/4GW presented it: INT 21h with flat pointers in EDX and EBX,
  * counts in ECX, memory as selectors, vectors in protected mode.

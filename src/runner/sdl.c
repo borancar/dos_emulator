@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * The window, the keyboard, the mouse and the speaker: SDL3, and nothing
  * else. The host side of the card, the keyboard controller, the mouse, the

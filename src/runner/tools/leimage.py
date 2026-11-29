@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The loaded LE as the runner maps it: what the tools here share.
 
 Offset N of `image` is linear address N. The code is every executable

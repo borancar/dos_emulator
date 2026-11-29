@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "An 8086 PC, emulated well enough to be a reference for reimplementing DOS programs"
 readme = "README.md"
 requires-python = ">=3.9"
-license = "GPL-2.0-only"
+license = "GPL-2.0-or-later"
 license-files = ["LICENSE"]
 authors = [{ name = "Boran Car", email = "boran.car@gmail.com" }]
 keywords = ["dos", "8086", "emulator", "reverse-engineering", "cga", "unicorn"]

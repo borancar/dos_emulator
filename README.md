@@ -168,7 +168,8 @@ project that depends on it.
 
 ## Licence
 
-GPL-2.0-only. See [LICENSE](LICENSE). `third_party/lua` is Lua's own, MIT; its
-notice is at the end of `lua.h`.
+GNU General Public License, version 2 or (at your option) any later version
+(SPDX: `GPL-2.0-or-later`). See [LICENSE](LICENSE). `third_party/lua` is Lua's
+own, MIT; its notice is at the end of `lua.h`.
 
 Nothing of any game is included here, and nothing about one is assumed.

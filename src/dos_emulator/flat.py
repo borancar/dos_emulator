@@ -1,11 +1,12 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 #
 # dos_emulator - run a DOS program under an emulated PC, as a reference for
 # reimplementing it. Copyright (C) 2026 Boran Car.
 #
 # This program is free software; you can redistribute it and/or modify it
-# under the terms of the GNU General Public License version 2 as published by
-# the Free Software Foundation.
+# under the terms of the GNU General Public License as published by the Free
+# Software Foundation; either version 2 of the License, or (at your option)
+# any later version.
 """A 386 in flat protected mode, running a DOS/4GW program.
 
 A DOS/4GW game is a Watcom LE executable: 32-bit code in a flat address

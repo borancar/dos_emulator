@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * The VGA: the sequencer's map mask and chain-4 (3C4h/3C5h), the Graphics
  * Controller's write modes and latches (3CEh/3CFh), the CRTC's start address

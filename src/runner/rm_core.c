@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * The 16-bit core: the program's real-mode code on a second Unicorn engine
  * over the same memory - what a DPMI host does when asked to run real-mode

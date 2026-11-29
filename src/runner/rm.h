@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Real mode as a DPMI client reaches it: simulated interrupts, far calls and
  * the real-mode vector table. */
 #ifndef RM_H

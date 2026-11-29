@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* The BIOS services: INT 10h video, INT 16h keyboard, and the INT 33h mouse
  * driver. */
 #include <stdio.h>

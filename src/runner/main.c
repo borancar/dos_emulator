@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * The entry point: a DOS/4GW game run from its own executable, with this
  * runner as its machine. What is the game's is in `game` (game.h).

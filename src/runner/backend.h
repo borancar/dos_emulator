@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* What a CPU backend gives the runner, beside guest.h's cpu_* calls. */
 #ifndef BACKEND_H
 #define BACKEND_H

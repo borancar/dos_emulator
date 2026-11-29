@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * A Sound Blaster, as far as two programs' drivers have asked: DSP reset and
  * version, speaker, the time constant (40h) and the SB16 sample rate (41h),

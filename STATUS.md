@@ -357,7 +357,7 @@ MSCDEX seek and resume.
 - **No joystick, no network, no serial, no EXEC.**
 - **INT 16h never has a key.** A game that reads the keyboard through the
   BIOS rather than INT 09h gets nothing.
-- **Published as a subtree, a game's runner directory does not build alone**:
+- **Published as a subtree, a game's `hybrid/` directory does not build alone**:
   it needs this directory. No project has settled how to ship that.
 
 ## Known gaps

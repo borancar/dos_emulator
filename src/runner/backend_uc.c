@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * The Unicorn backend: a 386 in flat mode under Unicorn, over this process's
  * own memory, so the same IO layer and the same addresses serve here and in

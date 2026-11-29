@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Lua control of a running game: a script file, and a shell on a socket. */
 #ifndef SCRIPT_H
 #define SCRIPT_H

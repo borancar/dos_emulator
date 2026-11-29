@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Map a 32-bit LE's code before reading it.
 
 Recursive descent from the entry point over the loaded image, following

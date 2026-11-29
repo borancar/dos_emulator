@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Compare two captures of one screen, pixel by pixel.
 
     python3 compare_frames.py REFERENCE RUN [--name out/cmp]

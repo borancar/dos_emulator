@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * DPMI, as DOS/4GW presented it to the program: INT 31h. The contract
  * dos_emulator/flat.py serves, in C: descriptors, DOS memory, vectors in

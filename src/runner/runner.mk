@@ -1,6 +1,6 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 #
-# A game project's runner Makefile sets these and includes this file:
+# A game project's hybrid/Makefile sets these and includes this file:
 #
 #   NAME       := mygame            # builds $(NAME) (Unicorn) and $(NAME)n (native)
 #   GAME_SRC   := game.c            # defines `game` (game.h), and the project's hooks

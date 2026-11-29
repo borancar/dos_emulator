@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * Real mode as a DPMI client sees it: the interrupt vector table in the
  * buffer standing for the first 64 KB, and the simulated interrupts and far

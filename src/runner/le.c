@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * Load a DOS/4GW LE executable into this process: what DOS/4GW did with the
  * file. The loader of dos_emulator.le.LE, in C; the two must agree.

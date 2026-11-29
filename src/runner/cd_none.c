@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* No CD-ROM drive: for a build without libvorbisfile (WITH_CD=0). */
 #include "guest.h"
 #include "cd.h"

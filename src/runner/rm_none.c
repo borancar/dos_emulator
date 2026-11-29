@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /* No 16-bit core: the native build's answer to real-mode code. */
 #include "guest.h"
 #include "rm.h"

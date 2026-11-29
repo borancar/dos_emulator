@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Place the runner's addresses in the routines that contain them.
 
     MYGAME_BREAK=0x13adca ./mygame > out/log          # or any run that faulted

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
+/* SPDX-License-Identifier: GPL-2.0-or-later */
 /*
  * MSCDEX for one drive, D:, and the disc's audio tracks: INT 2Fh AH=15h,
  * reached through DPMI 0300h.
