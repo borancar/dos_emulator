@@ -1,6 +1,6 @@
 ---
 name: dos-game-reconstruction
-description: Reverse-engineer a DOS game binary and reconstruct it as modern C. Use when porting a DOS executable to C/SDL from its disassembly, building an emulator as a correctness reference, transcribing 16-bit assembly routines, or verifying a port against the original. Also use for a 32-bit protected-mode DOS game (DOS/4GW, an LE executable), which is hosted rather than transcribed - its own code run natively with only DOS, DPMI and the hardware rewritten in C. Covers telling the two kinds apart, EXEPACK recovery, layered emulation, differential per-routine verification, frame lockstep, reaching unreached code, cycle-accurate timing, and for 32-bit games the C runner's Unicorn and native builds, fault-to-routine tracing and Lua scripting.
+description: Reverse-engineer a DOS game binary and reconstruct it as modern C. Use when porting a DOS executable to C/SDL from its disassembly, building an emulator as a correctness reference, transcribing 16-bit assembly routines, or verifying a port against the original. Also use for a 32-bit protected-mode DOS game (DOS/4GW, an LE executable), which is hosted rather than transcribed - its own code run natively with only DOS, DPMI and the hardware rewritten in C. Covers telling the two kinds apart, EXEPACK recovery, layered emulation, differential per-routine verification, frame lockstep, byte-matching reconstruction with the original Watcom compiler, reaching unreached code, cycle-accurate timing, and for 32-bit games the C runner's Unicorn and native builds, fault-to-routine tracing and Lua scripting.
 ---
 
 # Reconstructing a DOS game in C
@@ -276,6 +276,87 @@ at this stage, and claim nothing about what any routine does.
 
 On a symptom, read the header of `docs/traps-32bit.md` and go to its section.
 
+## The byte-match loop
+
+For a hosted 32-bit game whose C is to compile back to the original's bytes
+with the original compiler. Run on one Watcom game so far. A match shows bytes,
+not that names, types, prototypes or behaviour are right. Before the first
+function, read the header of `docs/byte-matching.md` (*Read this first*: tags,
+rules, symptom table). Do not read that file whole: go from the table to a
+section, or grep for the instruction pattern. Hand a matching agent that header
+and these rules.
+
+1. **Fix the compiler first**: the release whose libraries the linked runtime
+   equals (library fixups masked), then CPU switch, calling convention and
+   optimisation letters, tested on the game's own functions. Check the
+   compiler's files by hash. Repeat the sweep over everything reconstructed as
+   it grows, one translation unit at a time.
+2. **Write the judge before the C.** It compiles one unit and compares each
+   function: bytes with linker fields masked, each field's target by name, jump
+   tables entry by entry, and the length. It refuses inline assembly and code
+   bytes. **Only its `MATCH` counts**; no agent's report does. Give every
+   difference it masks a check that the targets agree
+   (`docs/byte-matching.md`, *Method*). A jump into another function whose
+   distance differs may count where it lands at the original's offset in the
+   original's function, only while that function is `MATCH`; list such matches
+   apart. Any change to what the judge accepts is the user's decision.
+3. **Write the matcher's rules into the project** before the first job: what it
+   may edit (its unit, the names file, the findings), no version control,
+   behaviour first, typed structs, no subscript past its bounds, `volatile`
+   only with both sides' accesses shown, and every rewrite that did not reach
+   `MATCH` undone. **No lever** (*Levers that are not source*) is allowed by
+   default: for each form an agent wants, ask the user, apply it only where the
+   answer says, and count every match that uses or depends on it apart.
+4. **Split the work in three.** One decompiler agent reconstructs a batch from
+   the disassembly (read with the `kuna-decompiler` skill) into a new unit file
+   and queues it. **One** matcher takes the queue; a queued unit is its alone
+   until the job is reported done. The matcher never commits or stages.
+5. **A third party verifies and commits.** Run the judge over every unit of the
+   staged tree and of `HEAD`, each from its own copy, and compare per address:
+   no `MATCH` lost, no function missing, no unexpected status. Check that the
+   matcher changed nothing it may not, and read its diff for experiments left
+   behind, flag lines changed and levers. Do this after merges, shared-header
+   edits and flag changes too. For every function that newly matches, also
+   through another one's change, recheck the comments that say what differs,
+   in it and in the functions that jump into it.
+6. **On a mismatch**, re-read the disassembly, run the judge's instruction
+   diff, find which bytes differ, then look the symptom up in
+   `docs/byte-matching.md` before changing the C. Try your flags' entries
+   first, others as hypotheses. Where no spelling moves a register, a slot or
+   an order and the compiler runs natively, stop it under a debugger, force
+   the decision, find the smallest set that matches, and derive the source
+   property from it (*Reading the compiler's decisions*). Nothing forced is
+   committed.
+7. **Join translation units as jumps show them**: a jump into the middle of
+   another function puts both in one object. Compare every function before and
+   after. Before parking a unit's small misses, join its files in a scratch
+   copy, and cut that copy where it keeps the original's shared tails. A form
+   that matches only in a cut or joined copy is recorded as kept, not matched,
+   and is not counted.
+8. **Experiment on copies.** Flag sweeps, joins and permutations never run in a
+   tree another agent is editing, and agents sharing a tree never check out,
+   restore or stash its files. Search in cut-down units (one body kept), judge
+   the best in the whole file. Run every search under a memory cap, with a
+   worker limit shared by all agents, and wait on a PID, not `pgrep -f`
+   (*Traps in running the work*). A rewriter that splits a statement adds
+   braces.
+9. **Count with a script** from the judge's output into `STATUS.md`: matched,
+   reconstructed but not matched, not reconstructed, and under them, by name,
+   the matches that depend on a jump's offset, a placeholder or a lever the
+   user approved. Say that matching is not running the function against the
+   original.
+10. **Record every matching idea in `docs/byte-matching.md`**, not in this
+    file: failures and reversals too, tagged and with a status
+    (`CONTRIBUTING.md`, *Rules for a byte-matching entry*). Search the history
+    for a later revert first.
+
+Worms' repository (not part of this skill) has one working set to copy from:
+`tools/bytematch.py` (the judge), `tools/matchq.py` (the queue), `tools/wcc.py`
+(runs the Watcom compiler on Linux through `tools/pe_run`, its PE loader, under
+which `gdb` can stop the compiler), `tools/statustable.py` (the counts),
+`docs/bytematching.md` (the matcher's rules) and `docs/units.md` (translation
+units).
+
 ## Which file to read when
 
 | when | file |
@@ -294,6 +375,7 @@ On a symptom, read the header of `docs/traps-32bit.md` and go to its section.
 | A symptom in a 16-bit port or its checks (header first, then one section) | `docs/traps.md` |
 | A 32-bit game: the runner, the two builds, the service loop, real-mode drivers, Lua, the second machine, fault tracing, frame comparison | `docs/hosting-32bit.md` |
 | A symptom while hosting a 32-bit game (header first, then one section) | `docs/traps-32bit.md` |
+| Byte-matching a hosted game's C with Watcom: a function differs, flags, translation units, the judge (header first, then one section or grep) | `docs/byte-matching.md` |
 
 ## Where things live
 
@@ -304,6 +386,8 @@ On a symptom, read the header of `docs/traps-32bit.md` and go to its section.
 | Runner tools | `src/runner/tools/` (`codemap.py`, `trapmap.py`, `compare_frames.py`, `leimage.py`, `luash.py`) |
 | C formatting configs | `clang-format`, `clang-format-off` (beside this file) |
 | Starting text: `CLAUDE.md`, `STATUS.md`, `docs/conventions.md`, `docs/tools.md` | `templates/` |
+| Byte-matching ideas, tagged by compiler and flags | `docs/byte-matching.md` |
+| A worked judge, matcher queue and compiler wrapper | the Worms repository: `tools/bytematch.py`, `tools/matchq.py`, `tools/wcc.py` |
 | Snippet check for this skill | `uv run python skills/dos-game-reconstruction/check_snippets.py` |
 | Changes to this skill | `CHANGELOG.md` |
 | How to contribute | `CONTRIBUTING.md` |

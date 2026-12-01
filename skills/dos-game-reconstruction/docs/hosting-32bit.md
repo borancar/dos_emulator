@@ -23,11 +23,20 @@ to stay visible:
   piece of the original is replaced - a 16-bit sound driver that a native
   build cannot execute - it is replaced as IO, from its observable surface,
   and checked against the real one call by call.
-- **Transcribing the 32-bit code into C may come later** in a project, in its
-  own directory beside the runner. **No method for that has been proven here.**
-  The 16-bit files of this skill were earned on 16-bit games; do not
-  assume they transfer, and do not invent a procedure and write it down as if
-  it had been used. When a project does it, the method goes into this skill afterwards.
+- **Reconstructing the 32-bit code in C may come later** in a project, in its
+  own directory beside the runner. **Byte-matching reconstruction has been run
+  on one Watcom game** (`SKILL.md`, *The byte-match loop*;
+  `docs/byte-matching.md`). On 2026-12-01 Worms had 793 of 836
+  game functions byte-matched (94.9 %; 171,260 of 237,096 bytes, 72.2 %), 29
+  reconstructed and not matched, and 14 not reconstructed (hand-written
+  assembly, inferred). Some of the 793 count only through a jump's offset, a
+  placeholder or forms its user approved, and are listed apart. No reconstructed C is part of either
+  machine, and **no reconstructed function has been run against the original**:
+  a match shows bytes, and behaviour in what does not match is a reading. No
+  other method has been run here. The 16-bit files of this skill were earned on
+  16-bit games; do not assume they transfer, and do not invent a procedure and
+  write it down as if it had been used. When a project proves more, it goes
+  into this skill afterwards.
 
 ## What "done" means here
 
