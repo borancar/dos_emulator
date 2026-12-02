@@ -2003,6 +2003,51 @@ All *(record)* from Worms at `4655a17` (2026-12-02), `[watcom10.0a -ox]`.
   or out of no block take separate frame slots, which is why a function's
   `sub esp, n` can be a slot larger (0x116d51); only a dead read joins them.
 
+### Block list order, and what the riscifier does with it
+
+Read from WCC386 10.0a under a debugger (whole unit, not a cut-down copy: the
+cut-down copy compiles to other code), from Worms' 0x1389af and 0x137d29.
+
+- **The riscifier walks the blocks in list order and the instructions
+  forward.** Three rovers by operand size (1, 2, 4 bytes), cleared per
+  function; other type classes get no register; a `mov` is split only for
+  constant to memory, otherwise the last memory operand; the register is the
+  first non-live one after the rover in EAX, EDX, EBX, ECX, ESI, EDI, EBP; a
+  load folds back into its use only if the two stay adjacent after
+  scheduling. So a loop's form (the order of its blocks) and the order of
+  independent stores decide registers further on.
+- **What changed the block list order and made 0x1389af match** (all five
+  needed; every subset of the five was `DIFF`, 32 combinations judged):
+  1. two early `return 0`s as two statements, not `a || b`: the second block
+     has one predecessor, so `Score` seeds ECX = 0 from `test ecx,ecx; je`,
+     drops its `xor ecx,ecx`, and the riscified load stays (`mov ecx,[..];
+     test ecx,ecx`, `je` straight to `mov eax,ecx`); with `||` the load is
+     folded back;
+  2. the mask without a cast: `(1 << n) ^ 0xffff` already gives the 16-bit
+     `xor si,0xffff`, so no macro was needed;
+  3. a row pointer, `q = base + x + 48 * 960;` stepped `q += 960`, and
+     `q = base + x + y * 960;` for the second read;
+  4. `x = 64;` ahead of `for (; x < 896; x += 4)`: a statement between the
+     preceding code and the loop changes the block list order, so the
+     `x + 2` step gets ECX and `idiv` gets ESI;
+  5. the first of six independent stores moved to the front (six different
+     globals, no call or read between): the constant takes EBP and is
+     scheduled to the block's end, the next constant takes EAX, which the
+     division needs, so it is folded back to an immediate store.
+- **Stack slots** are handed out lowest-first in the order of the
+  multi-block temporaries at the end of the unsorted conflict list; no
+  reordering of the sorted list changes them. In 0x137d29 the original needs
+  `dir << 4` before `dir * 486` and `vx` before `top_y`; exactly one single
+  change of the unsorted list gives `SHAPE` at the right size (the temporary
+  of `top_y - y` one place behind the second loop's `y / 2` temporary).
+- **Two equal-savings conflicts cannot be reordered by a pin**; forcing two
+  exchanges in the sorted list (first loop's `&` result ahead of its pixel
+  load, `colour` ahead of `sy`) gives every register the original's, so the
+  source form that gives it is a block-order one, not a register one.
+- **Method note:** instrument one phase at a time with `GSEC` (the n-th
+  conflict list of the unit) and `GORDER` (exchanges `a/b`), force a change
+  only to learn the order, and take the result back to source.
+
 ### What did not work
 
 - About 230,000 pin variants over the last functions; single-statement pins
