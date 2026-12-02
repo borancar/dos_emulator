@@ -156,6 +156,12 @@ offsets (sections 2 and 9). Figures given as "differing instructions" come from 
 instruction diff with addresses masked, judged in a cut-down unit unless the
 entry says otherwise (section 2); other figures are bytes.
 
+**Added on 2026-12-02.** Section 12 is taken from Worms' findings at `4655a17`
+(2026-12-02), where 805 of 836 game functions are `MATCH` and 2 are `SHAPE`,
+all *(record)*: it adds an interim status, `SHAPE`, and the levers the user
+approved late (register pins, short and fused instruction macros, `volatile`
+in general, products as shifts and adds), each counted apart.
+
 **Statuses written at `472fb2a` are of that tree.** At `435f777` every
 function the older entries cite as **kept, not matched** or **open** is
 `MATCH` *(record)*, except those listed open in section 10; most of them
@@ -1874,3 +1880,137 @@ another release, re-read each before trusting it.
   loop's shape (section 3).
 - **A global's declared type** (`int`, `unsigned`, `long`, a pointer) does not
   stop `Score` reading a zero from a register.
+
+## 12. Interim status SHAPE and the late levers
+
+All *(record)* from Worms at `4655a17` (2026-12-02), `[watcom10.0a -ox]`.
+
+### The interim status
+
+- **`SHAPE`** is a judge status, never counted as `MATCH`: every linker field
+  checks, and after dropping *spare* instructions in both codes (`mov` between
+  registers, `push`/`pop` of a register, `mov` between a register and a frame
+  slot) the rest agree one for one, in order: mnemonic, operand kinds and
+  widths, immediates, memory form and jump targets by kept-instruction index.
+  Registers and frame-slot displacements are ignored; no instruction may be
+  reordered; the frame's size (`sub esp, n`) must still agree. It was asked
+  for as a stage on the way to `MATCH`. Calibration: no single planted error
+  (a changed constant, a swapped operand, a dropped instruction) survives as
+  `SHAPE`.
+- It is also a way to read a gap: the judge's "not SHAPE" reason names the
+  first kept instruction that differs, and an aligned count of kept
+  instructions (apply the spare-instruction drop to both codes, align with
+  `difflib`) ranks candidate spellings far better than the byte count, which
+  counts every shifted register.
+
+### Levers that reached `MATCH` or `SHAPE` late, counted apart
+
+- **Register pins.** An instruction-free `#pragma aux` routine
+  (`parm [edx] value [edx] modify exact []`, named `asm_pass_edx` and so on)
+  fixes the register a value is computed into where it stands. Used on a
+  statement of its own (`v = asm_pass_edx(v);`) or a load, it moves which
+  register 10.0a gives a variable and what it folds: `count = asm_pass_ecx(a | b)`
+  in its own statement makes `or ecx, [mem]` fold; as a call's argument it
+  does not. Pin loads and constants; a pin on a comparison result forces a
+  byte copy; 10.0a refuses EBP in a pragma (`Illegal register modified`). 0x13cd7d
+  matched with six pins (the three parameters at entry, two locals, one
+  inside an expression), 0x13ba27 with four, 0x13a900 with six; dropping one
+  turned each back into `DIFF`. A grid search over pin sites (a pin at each
+  assignment, each load; registers EAX..EDI; singles, pairs, then a beam of
+  width 50 ranked by the first differing kept instruction) found what
+  hand-picked pins missed; the whole unit compiles in 0.2 s, so about 230,000
+  variants were judged under a 6-core cap.
+- **A macro that is an operand's one instruction** can flip which register
+  holds which operand: `and eax, 0Fh` on one half of
+  `(first & 0xf) == (check & 0xf) ^ ...` gave the original's `cmp edx, eax`
+  (0x13cc00). A macro used as part of an expression changes the order
+  operands are evaluated in (10.0a evaluates a call's arguments after the
+  other half of the expression): put value and count in statements of their
+  own.
+- **Single instructions C does not give:** `lea ecx,[ebx-2]` for `x - 2`
+  (C gives a copy and `sub`), `xor ah,1` on a byte held in AH, `shl eax,cl`
+  with the count in its own statement, a word written to one port as
+  `out dx,al; mov al,ah; out dx,al`, an `in al,dx` whose result is unused,
+  `xor eax,eax` placed ahead of a copy the next statement makes. Each is a
+  few instructions standing for one statement.
+- **A fused macro** may be the original's own inline function: 0x116420's
+  whole keyboard port read (`xor edx,edx; in al,61h; or al,80h; out 61h,al;
+  in al,60h; mov bl,al; in al,61h; and al,7fh; out 61h,al; mov dl,bl`) matched
+  only as one macro, because the scan code is read between the
+  acknowledge's two halves. In DOS code the ports in an interrupt handler are
+  immediate (`in al,61h`), where 10.0a's `inp` goes through DX.
+- **The `ax`/`ah`/`al` hint.** Watcom's inline functions fix operands to
+  EAX/AX/AL/AH. A sudden spill beside a use of ax, ah or al in the original,
+  where ours uses a full register, may be an inline function in the
+  original's source: `inp`, `outp`, `abs`, a rotate, a string helper, or the
+  author's own `#pragma aux`. Checked in 18 functions; it applied to
+  0x13a900's toggle of a byte in AH and to 0x13adca's two-byte port writes.
+- **`volatile`**: DOS code needed it for everything an interrupt handler or a
+  driver shares (it was the only way to receive IO), so a counter a handler
+  advances is `volatile` in the original: `volatile` gives `inc dword ptr [x]`
+  in memory and a fresh load for each use. Pointers to `volatile` (0x13d8f9,
+  0x13d74d) are the form for a driver-facing buffer the game reads.
+  `volatile` on a variable shared across units can change other matches:
+  judge every unit.
+- **Products by constants as shifts and adds.** 10.0a decomposes `x * 4500`
+  itself; writing the chain out (`(m << 5) - m`, `(t << 2) + m`, `t <<= 2`,
+  `t *= 9`, with the steps in the order the original's listing shows)
+  reproduces the original's registers, because an expression already written
+  as shifts and adds is not decomposed again; `(t << 2) * 9` folds the shift
+  into the multiply and must be split into two statements (0x13ba27, with
+  pins). The original does use `imul` for some constants (0x3c0, 0xac, 0x948,
+  0x1e6), so compare the original's chain per site before rewriting any.
+
+### Compiler decisions found since section 11
+
+- **A bottom-tested loop is entered by a jump to its test, but only when
+  something stands between the `if` and the loop.** A `for` directly after an
+  `if` with no `else`, or after an `if`/`else` whose arms assign the loop
+  variable, is laid out as a top test with a `jmp` back. A statement between
+  them (`x = 0;`, copying the arm's variable into the loop's own, a local
+  set up there) gives the original's rotated layout (0x1126f3 matched).
+- **`for` against `while` with a post-loop use.** In `for (j = 0; j < 6; j++)`
+  the test block heads a partition holding the body and the exit, so a
+  subexpression the loop hoists (`buffer * 4`) is not shared with code after
+  the loop; `j = 0; while (j < 6) { ...; j++; }` shares it (0x13d74d).
+- **Node counts decide `TNBinary`.** A variable counts 1, a constant 0, a
+  binary node its operands' sum plus 2; the heavier operand is generated
+  first. `a + b + quarter * 3` is 8 against 3, so no spelling of the product
+  alone turns it; holding the lighter operand in a local set in a statement
+  just ahead (`three = quarter * 3;`) flips the generation order without
+  changing which register the sum ends in (0x128258 matched, with four other
+  forms, none of them enough alone).
+- **A later zero keeps its own register exactly when an instruction writing
+  the older zero's register lies between the two stores** in IR order (a
+  `cdq`, a divide, a call). The riscifier makes one `xor` per constant store;
+  `Score` (`TryRegOp`) then reads each store's register from an older
+  register still known equal. No source statement without a purpose
+  separates them, so the original's separate zeros are not always reachable.
+- **Equal-savings conflicts sort in creation order.** The register chosen for
+  two values of equal savings follows the reverse creation order and the
+  later last use, not the source order; a local that ties with another
+  (`lcr` at 7 references against `fifo` at 7) moves a whole function's
+  registers (0x13cd7d: splitting `control` into `stop_field` and `lcr` was
+  the step to `SHAPE`). `CalcSavings` weighs each reference by the cost of
+  its instruction's operand, so counting references alone does not predict
+  it.
+- **Folding a global into the ALU instruction** (`sub ebx,[g]`) happens when
+  the other operand is a parameter, a local, a global or a field and the macro
+  parameter is in EAX, EBX or ECX; it does not for `int16_t` or `uint16_t`
+  globals, and not where a loop's register assignment gives the operand a
+  register of its own.
+- **A temporary is split into instances** (`SplitVars`); instances live into
+  or out of no block take separate frame slots, which is why a function's
+  `sub esp, n` can be a slot larger (0x116d51); only a dead read joins them.
+
+### What did not work
+
+- About 230,000 pin variants over the last functions; single-statement pins
+  either did nothing or shifted the whole function.
+- A zero macro on a store (`gap = asm_zero_esi()`) where the macro's fixed
+  register disturbs another allocation (0x125821, 0x131c49, 0x114737).
+- Macros as whole expressions (`asm_and_edx_eax` over a `&`): the cell and
+  mask are evaluated after the pixel compare, and the frame changes.
+- Pointer locals that carry the array base add instructions where the
+  original keeps the bare product.
+
