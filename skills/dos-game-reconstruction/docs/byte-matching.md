@@ -2048,6 +2048,68 @@ cut-down copy compiles to other code), from Worms' 0x1389af and 0x137d29.
   conflict list of the unit) and `GORDER` (exchanges `a/b`), force a change
   only to learn the order, and take the result back to source.
 
+### Source levers that closed functions late (rounds 119-126)
+
+All *(record)* from Worms, `[watcom10.0a -ox]`; each found by reading the
+compiler under a debugger on the whole unit, then looking for ordinary source
+that changes what it read. Of the last 19 functions closed, 17 are plain C.
+
+- **Sharing a local between roles, with a declaration order.** The shell
+  sort of the temporaries' list ahead of the allocator ends with the locals in
+  declaration order; it fixes the tail of the conflict list and the order
+  frame slots are handed out. A local used in several blocks has one conflict
+  for all its uses, so two locals whose live ranges do not overlap, merged
+  into one (`t` = the height before a fall, then the plot's column; `u` = the
+  slope, then the plot's row), remove a name and a conflict: that turned both
+  loops and the colour register of one function, and many different sharings
+  match, so keep the one whose names read best. Declaration order alone never
+  did it (20,000 simulated orders). Search: a template with every role as its
+  own name, a climb over partition x declaration order x per-statement
+  options, a cut-down unit (every other function reduced to a declaration:
+  0.05 s a variant against 0.5 s) as the evaluator, the whole unit as judge.
+- **Named intermediate locals** for a product, a limit, a step, a quarter of
+  a length (`lim = u; if (u > 8) lim = 8;`, `dy = sine * k; v = base + dy;`):
+  they decide which register the value is built in.
+- **The partition lens.** Subexpressions are shared only inside a tree of
+  blocks with one way in (`FindPartition`). After `if (a && b) return;` the
+  next statement is a join and starts a new tree; nested,
+  `if (a) { if (b) return; if (a) return; }` shares the entry's address and
+  the field across the blocks (0x114847). The repeated test is the original's
+  own instruction.
+- **Pointer against subscript.** `*(p + a + b)` steps a pointer and adds the
+  variable part last; `p[a + b]` sums the index first and keeps `p` in a
+  register. A table whose row offset is computed apart from its base
+  (`shl edi,4` ahead of a loop, `[ebx + base]` in the load) is a flat table
+  in the source: declaring it `uint8_t t[16 * 16]` and indexing
+  `t[row + i]` matched where `t[n][i]` could not (0x1119dd).
+- **The order of independent constant stores in the source is not the order
+  in the output.** The scheduler orders the output; registers come from the
+  riscifier's rover walking the SOURCE order, plus what `Score` still knows
+  at each store. Putting 17 stores of one arm in the order the rovers imply,
+  and 200 stores to one record in offset order (a 16-bit store takes DX from
+  the 16-bit rover and so ends the first EDX zero), closed two functions. A
+  search over store orders with the cut-down unit as the oracle finishes
+  such a function in minutes.
+- **A register lost on savings, not on a tie.** `CountRegMoves` counts a
+  move into the register inside a conflict's block-list range; for a
+  non-move instruction whose result is the register, a shift, subtraction or
+  division counts half for every conflict whose range covers it. The first
+  block of a `for` body sits just ahead of the loop's header in the block
+  list, so it lies inside a variable's range. 0x131c49's `count` took EBP
+  (savings 2 from an unrelated `lea ebp,[eax+eax]`) over ESI (0); a
+  redundant `found = 0;` there is a move into ESI that makes ESI win, and
+  compiles to nothing (the owner allowed it for that function only).
+- **Counted things the compiler dropped.** Constants stored after hoisted
+  code in a loop preheader are the starting values of strength-reduced
+  induction variables: look for a counter the source lost (`for (k = 0, n = 0;
+  ..)` with `24 + n * 24 + n * 6` gave 0x125821's starts).
+- **A tie among temporaries can be decided before the allocator:** the rough
+  sort of the temporaries' list ties loop temporaries at equal rough savings
+  and orders them by position; the list follows structure, not spelling
+  (45 of 45 respellings that leave the instructions alone leave the 144
+  temporaries alone), and `y--` against `--y` changes it because one is an
+  add of -1 with a sixth constant temporary.
+
 ### What did not work
 
 - About 230,000 pin variants over the last functions; single-statement pins
